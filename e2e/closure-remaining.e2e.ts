@@ -1,0 +1,153 @@
+import { expect, test, type Page } from '@playwright/test'
+import { applyCurseClosure, confirmCurseClosure, confirmFinaleClosure, cureClosure, curseClosure, finaleClosure, inventoryClosure, keysClosure, readClosure, restClosure, seedClosure, transferClosure } from './closureRemainingHarness.ts'
+
+const errors = new WeakMap<Page, string[]>()
+test.beforeEach(async ({ page }) => { const list: string[] = []; errors.set(page, list); page.on('pageerror', (e) => list.push(e.message)); await page.clock.install() })
+test.afterEach(({ page }) => expect(errors.get(page)).toEqual([]))
+const totalCoins = (gold: { chests: number; bags: number; handfuls: number; coins?: number }) => gold.chests * 1000 + gold.bags * 100 + gold.handfuls * 10 + (gold.coins ?? 0)
+
+test('oro: deposito conserva entrambe le riserve, Undo e ricarica', async ({ page }) => {
+  await seedClosure(page); const before = await readClosure(page), d = await inventoryClosure(page)
+  await transferClosure(d, 2)
+  const saved = await readClosure(page)
+  expect(saved.pcs[0].gold).toEqual({ chests: 0, bags: 0, handfuls: 5, coins: 3 })
+  expect(saved.pcs[0].storedGold).toEqual({ chests: 2, bags: 0, handfuls: 0, coins: 0 })
+  expect(totalCoins(saved.pcs[0].gold) + totalCoins(saved.pcs[0].storedGold!)).toBe(totalCoins(before.pcs[0].gold))
+  await page.keyboard.press('Control+z'); expect((await readClosure(page)).pcs).toEqual(before.pcs)
+  await page.reload(); await page.getByText(/^Oro custodito:/).click()
+  await transferClosure(page.locator('details').filter({ has: page.locator('summary').filter({ hasText: /^Oro custodito:/ }) }), 2)
+  const deposited = await readClosure(page); await page.reload(); expect((await readClosure(page)).pcs).toEqual(deposited.pcs)
+})
+
+test('oro: carico oltre un forziere richiede custodia prima di caricarne altro', async ({ page }) => {
+  await seedClosure(page); const d = await inventoryClosure(page), before = await readClosure(page)
+  await page.getByRole('button', { name: '+1 manciata', exact: true }).click()
+  const notice = page.getByRole('status').filter({ hasText: 'Prima di caricare altro oro' })
+  await expect(notice).toBeVisible()
+  expect((await readClosure(page)).pcs).toEqual(before.pcs)
+  await notice.getByRole('button', { name: 'Chiudi la notifica', exact: true }).click()
+  await transferClosure(d, 2)
+  await page.getByRole('button', { name: '+1 moneta', exact: true }).click()
+  const after = await readClosure(page)
+  expect(after.pcs[0].gold.coins).toBe(4); expect(after.pcs[0].storedGold?.chests).toBe(2)
+  expect(totalCoins(after.pcs[0].gold) + totalCoins(after.pcs[0].storedGold!)).toBe(totalCoins(before.pcs[0].gold) + 1)
+})
+
+test('Pietra: azione bloccata; cura richiede magia e portata prima di rimuoverla', async ({ page }) => {
+  await seedClosure(page); await applyCurseClosure(page, 'petrify')
+  const cursed = await readClosure(page)
+  expect(cursed.pcs[0].hf?.curse).toBe('petrified'); expect(cursed.pcs[0].primaryWeapon?.id).toBe('key-weapon')
+  await page.goto('/#/sessione'); await page.getByRole('button', { name: 'Tira dadi', exact: true }).click()
+  const dice = page.getByRole('complementary', { name: 'Tiro di dadi', exact: true })
+  await dice.getByLabel('Personaggio', { exact: true }).selectOption('p')
+  await dice.getByLabel('Dadi tirati al tavolo', { exact: true }).check()
+  await dice.getByLabel('Dado Speranza', { exact: true }).fill('10'); await dice.getByLabel('Dado Paura', { exact: true }).fill('2')
+  await dice.getByRole('button', { name: 'Registra il tiro', exact: true }).click()
+  await expect(dice.getByRole('alert').first()).toContainText('Pietrificato'); expect(await readClosure(page)).toEqual(cursed)
+  await page.reload()
+  const d = await curseClosure(page, 'cure')
+  await d.getByLabel('Fonte della cura', { exact: true }).selectOption('magic'); await d.getByRole('checkbox', { name: 'Cura Ada inventata', exact: true }).check()
+  await confirmCurseClosure(d); await expect(d.getByRole('alert')).toContainText('fonte magica'); expect(await readClosure(page)).toEqual(cursed)
+  await d.getByRole('checkbox', { name: 'Magia capace di rimuovere questa maledizione', exact: true }).check()
+  await d.getByRole('checkbox', { name: 'Portata e presupposti della magia rispettati', exact: true }).check()
+  await confirmCurseClosure(d); expect((await readClosure(page)).pcs[0].hf?.curse).toBeNull()
+})
+
+test('Dracoide: equipaggiamento lasciato, istanza GM, cura senza recupero implicito e recupero unico', async ({ page }) => {
+  await seedClosure(page); const before = await readClosure(page)
+  await applyCurseClosure(page, 'weredrake'); const cursed = await readClosure(page)
+  expect(cursed.pcs[0]).toMatchObject({ primaryWeapon: null, armor: null, armorMarked: 0, items: [], gold: { chests: 0 }, hf: { curse: 'weredrake' } })
+  expect(cursed.pcs[0].storedArmors).toEqual(before.pcs[0].storedArmors)
+  expect(cursed.combat.adversaries.filter((a) => a.cursedPcId === 'p')).toHaveLength(1)
+  expect(cursed.log.map((entry) => entry.text).join(' ')).not.toContain('Luogo privato del bottino')
+  await cureClosure(page); const cured = await readClosure(page)
+  expect(cured.combat.adversaries).toEqual(before.combat.adversaries); expect(cured.pcs[0].primaryWeapon).toBeNull()
+  expect(cured.pcs[0].curseEquipment).toEqual(cursed.pcs[0].curseEquipment)
+  const d = await curseClosure(page, 'recover')
+  await d.getByRole('checkbox', { name: 'Confermo presenza nel luogo e oggetti effettivamente recuperabili', exact: true }).check()
+  await confirmCurseClosure(d); const recovered = await readClosure(page)
+  expect(recovered.pcs[0].primaryWeapon).toEqual(before.pcs[0].primaryWeapon); expect(recovered.pcs[0].items).toEqual(before.pcs[0].items); expect(recovered.pcs[0].gold).toEqual(before.pcs[0].gold)
+  expect(recovered.pcs[0].curseEquipment).toBeUndefined()
+  await page.reload(); expect((await readClosure(page)).pcs).toEqual(recovered.pcs)
+})
+
+test('maledizione: conferma obsoleta non sovrascrive tavolo e non crea istanze', async ({ page }) => {
+  await seedClosure(page); const d = await curseClosure(page, 'weredrake')
+  await d.getByRole('checkbox', { name: 'Confermo la reazione fallita richiesta dalla caratteristica', exact: true }).check()
+  await d.getByLabel('Luogo della conseguenza', { exact: true }).fill('Luogo'); await d.getByLabel('Scheda del Dracoide', { exact: true }).selectOption('drake-template')
+  await page.evaluate(() => localStorage.setItem('daggerheart-gm-helper:fear', '7')); const before = await readClosure(page)
+  await confirmCurseClosure(d); await expect(d.getByRole('alert')).toContainText('Tavolo modificato'); expect(await readClosure(page)).toEqual(before)
+})
+
+test('finale: Forlorne deve essere sola anche quando tutte le Chiavi sono confermate', async ({ page }) => {
+  await seedClosure(page); const before = await readClosure(page), d = await finaleClosure(page)
+  await keysClosure(d); await confirmFinaleClosure(d)
+  await expect(d.getByRole('alert').last()).toContainText('da sola'); expect(await readClosure(page)).toEqual(before)
+})
+
+test('finale: tutte le Chiavi necessarie; due caratteristiche bloccate senza costi', async ({ page }) => {
+  await seedClosure(page, { onlyBoss: true }); const before = await readClosure(page), d = await finaleClosure(page)
+  await confirmFinaleClosure(d); await expect(d.getByRole('alert').last()).toContainText('Chiavi'); expect(await readClosure(page)).toEqual(before)
+  await keysClosure(d); await confirmFinaleClosure(d); expect((await readClosure(page)).combat.adversaries[0].weredragonFinale).toBe(true)
+  await d.getByRole('button', { name: 'Chiudi · conserva soltanto le conferme applicate', exact: true }).click()
+  await page.goto('/#/scontro'); await page.getByText('Usa una caratteristica · costi e Riflettori', { exact: true }).click()
+  for (const name of ['Nutrirsi di Paure', 'Terrificante']) {
+    const saved = await readClosure(page)
+    await page.getByRole('button', { name, exact: true }).click()
+    const feature = page.getByRole('dialog', { name: `Regina inventata · ${name}`, exact: true })
+    await expect(feature.getByRole('alert')).toContainText('non sono disponibili')
+    await expect(feature.getByRole('button', { name: 'Paga tutti i costi e registra', exact: true })).toBeDisabled()
+    expect(await readClosure(page)).toEqual(saved)
+    await feature.getByLabel('Chiudi', { exact: true }).click()
+  }
+})
+
+test('licantropia: il riposo breve ignora la pausa storica e avanza una sola tacca', async ({ page }) => {
+  await seedClosure(page, { lycanthropy: 6, legacyPaused: true }); const d = await restClosure(page)
+  await d.getByRole('button', { name: 'Applica il riposo', exact: true }).click()
+  expect((await readClosure(page)).countdowns[0].current).toBe(5)
+  await page.reload(); expect((await readClosure(page)).countdowns[0].current).toBe(5)
+})
+
+test('licantropia: riposo lungo senza doppio avanzamento generico', async ({ page }) => {
+  await seedClosure(page, { lycanthropy: 6 }); const d = await restClosure(page, 'long')
+  await expect(d.getByRole('checkbox', { name: /Avanza i conti alla rovescia a lungo termine/ })).toBeChecked()
+  await d.getByRole('button', { name: 'Applica il riposo', exact: true }).click()
+  expect((await readClosure(page)).countdowns[0].current).toBe(5)
+})
+
+test('licantropia: contrasto occupa una mossa, doppio contrasto rifiutato senza scritture', async ({ page }) => {
+  await seedClosure(page, { lycanthropy: 6 }); const d = await restClosure(page), before = await readClosure(page)
+  await d.getByLabel('Prima mossa di Ada inventata', { exact: true }).selectOption('lycanthropy')
+  await d.getByLabel('Seconda mossa di Ada inventata', { exact: true }).selectOption('lycanthropy')
+  await d.getByRole('button', { name: 'Applica il riposo', exact: true }).click()
+  await expect(d.getByRole('alert').first()).toContainText('una sola mossa'); expect(await readClosure(page)).toEqual(before)
+  await d.getByLabel('Seconda mossa di Ada inventata', { exact: true }).selectOption('stress')
+  await d.getByLabel('Dado mossa 2 di Ada inventata', { exact: true }).fill('1')
+  await d.getByRole('button', { name: 'Applica il riposo', exact: true }).click()
+  const after = await readClosure(page)
+  expect(after.countdowns[0].current).toBe(6); expect(after.pcs[0].stressMarked).toBe(0); expect(after.pcs[0].hpMarked).toBe(before.pcs[0].hpMarked)
+})
+
+test('licantropia: zero trasforma una volta e Undo ripristina insieme conto e PG', async ({ page }) => {
+  await seedClosure(page, { lycanthropy: 1 }); const before = await readClosure(page), d = await restClosure(page)
+  await d.getByRole('button', { name: 'Applica il riposo', exact: true }).click()
+  const after = await readClosure(page)
+  expect(after.countdowns).toEqual([]); expect(after.pcs[0].hf?.transformation).toBe('werewolf')
+  expect(after.log.filter((entry) => entry.text.includes('diventa Licantropo'))).toHaveLength(1)
+  await d.getByLabel('Chiudi', { exact: true }).click(); await page.keyboard.press('Control+z')
+  const undone = await readClosure(page)
+  expect(undone.countdowns).toEqual(before.countdowns); expect(undone.pcs).toEqual(before.pcs)
+})
+
+test('Cammino: lungo richiede il santuario prima di risorse e RNG', async ({ page }) => {
+  await seedClosure(page, { frame: 'journey' }); const d = await restClosure(page, 'long', true), before = await readClosure(page)
+  await page.evaluate(() => { const target = window as unknown as { closureRngCalls: number }; target.closureRngCalls = 0; Math.random = () => { target.closureRngCalls++; return 0.5 } })
+  await d.getByRole('button', { name: 'Applica il riposo', exact: true }).click()
+  await expect(d.getByRole('alert').first()).toContainText('santuario'); expect(await readClosure(page)).toEqual(before)
+  expect(await page.evaluate(() => (window as unknown as { closureRngCalls: number }).closureRngCalls)).toBe(0)
+  await d.getByRole('checkbox', { name: 'Confermo che il gruppo riposa in un santuario', exact: true }).check()
+  await d.getByRole('button', { name: 'Applica il riposo', exact: true }).click()
+  expect((await readClosure(page)).log.filter((entry) => entry.kind === 'rest')).toHaveLength(1)
+  expect((await readClosure(page)).fear).toBe(8)
+})

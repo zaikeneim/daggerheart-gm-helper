@@ -1,0 +1,31 @@
+.icon[data-icon-state='inactive'], .icon[data-icon-state='disabled'] { color: var(--muted); }
+.icon[data-icon-state='disabled'] { stroke-dasharray: 3 2; }
+.icon[data-icon-state='selected'] { outline: 1px solid currentColor; outline-offset: 2px; border-radius: 2px; }
+.icon[data-icon-state='warning'] { color: var(--warn); outline: 1px dashed currentColor; outline-offset: 2px; }
+.icon-catalog-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+  align-items: end;
+}
+.icon-catalog-controls label { display: grid; gap: .3rem; min-width: 0; }
+.icon-catalog-controls label:first-child { flex: 1 1 13rem; }
+.icon-catalog-controls input, .icon-catalog-controls select { max-width: 100%; }
+.icon-catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(13rem, 100%), 1fr));
+  gap: .5rem;
+  list-style: none;
+  padding: 0;
+}
+.icon-catalog-grid li {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding: .65rem;
+  border: 1px solid var(--line);
+  border-radius: .4rem;
+}
+.icon-specimen { display: grid; place-items: center; flex: 0 0 2.5rem; }
+.icon-specimen .icon { width: 1em; height: 1em; }
+.icon-catalog-grid small, .icon-catalog-grid code { display: block; color: var(--muted); overflow-wrap: anywhere; }

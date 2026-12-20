@@ -1,0 +1,47 @@
+name: Verifica desktop multipiattaforma
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      PLAYWRIGHT_CHANNEL: chromium
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm audit --audit-level=moderate
+      - run: npm run lint
+      - run: npm test -- --maxWorkers=2
+      - run: npm run build
+      - run: npx tsc -b tsconfig.e2e.json
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e -- e2e/app.e2e.ts e2e/campaign-calendar.e2e.ts e2e/portable-install.e2e.ts --max-failures=2
+      - name: Prepara pacchetto nativo con runtime
+        run: node --use-system-ca scripts/app/package.mjs
+      - name: Esporta sorgenti senza cronologia
+        run: npm run publication:export
+      - name: Artefatti da revisionare, solo su avvio manuale
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cuore-della-tavola-${{ runner.os }}-${{ runner.arch }}-da-revisionare
+          path: |
+            release/*.tar.gz
+            release/sorgenti-da-revisionare
+          retention-days: 7

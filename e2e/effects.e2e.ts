@@ -1,0 +1,70 @@
+import { expect, test } from '@playwright/test'
+
+test('effetti e risorse: costi, persistenza, fine scena e layout desktop', async ({ page }, testInfo) => {
+  await page.goto('/#/pg')
+  await page.getByRole('button', { name: '+ Nuovo PG' }).click()
+  const panel = page.getByRole('region', { name: /Effetti e risorse di/ })
+  await panel.getByRole('button', { name: 'Aggiungi risorsa' }).click()
+  await page.getByLabel('Nome risorsa', { exact: true }).fill('Carica inventata')
+  await page.getByLabel('Quantità massima').fill('2')
+  await page.getByRole('button', { name: 'Crea risorsa' }).click()
+  await panel.getByRole('button', { name: 'Spendi Carica inventata' }).click()
+  await expect(panel).toContainText('Carica inventata: 1/2')
+  await panel.getByRole('button', { name: 'Aggiungi effetto' }).click()
+  const modal = page.getByRole('dialog', { name: 'Nuovo effetto' })
+  await modal.getByLabel('Nome effetto', { exact: true }).fill('Velo inventato')
+  await modal.getByLabel('Fonte effetto').fill('Origine privata del GM')
+  await modal.getByRole('checkbox', { name: 'Vulnerabile' }).check()
+  await modal.getByText('Modificatori numerici', { exact: true }).click()
+  await modal.getByLabel('Evasione', { exact: true }).fill('2')
+  await modal.getByText('Costo di attivazione (una sola volta)').click()
+  await modal.getByLabel('Speranza da spendere').fill('1')
+  await modal.getByLabel('Risorsa da spendere').selectOption({ label: 'Carica inventata (1/2)' })
+  for (const width of [1280, 1600, 1920]) {
+    await page.setViewportSize({ width, height: 1000 })
+    await page.screenshot({ path: testInfo.outputPath(`effects-${width}.png`) })
+    const bounds = await modal.boundingBox()
+    expect(bounds!.x).toBeGreaterThanOrEqual(0)
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false)
+  }
+  await modal.getByRole('button', { name: 'Attiva effetto' }).click()
+  await expect(modal).not.toBeVisible()
+  await expect(panel).toContainText('Carica inventata: 0/2')
+  await page.reload()
+  await expect(panel).toContainText('Velo inventato')
+  await expect(panel).toContainText('Evasione +2')
+  await page.goto('/#/sessione')
+  await page.getByRole('button', { name: 'Nuova scena', exact: true }).click()
+  await page.goto('/#/pg')
+  await expect(panel.getByRole('button', { name: 'Termina Velo inventato' })).toHaveCount(0)
+  await expect(panel).toContainText('Carica inventata: 0/2')
+})
+
+test('il danno del tiro conserva il bonus consumato dal prossimo attacco', async ({ page }) => {
+  await page.goto('/#/pg')
+  await page.getByRole('button', { name: '+ Nuovo PG' }).click()
+  // Profilo effimero del test, contenuto interamente inventato.
+  await page.evaluate(() => {
+    const key = 'daggerheart-gm-helper:pcs'
+    const pcs = JSON.parse(localStorage.getItem(key)!)
+    pcs[0].coreRules = 'manual'
+    pcs[0].primaryWeapon = { id: 'test', name: 'Arma inventata', source: 'custom', category: 'primary', tier: 1, trait: 'Strength', range: 'Melee', damage: 'd8+2', damageType: 'phy', burden: 1, feature: '' }
+    pcs[0].effects = [{ id: 'test', name: 'Impeto inventato', source: 'GM', expires: 'attack', conditions: [], modifiers: { attack: 2, damage: 4 } }]
+    localStorage.setItem(key, JSON.stringify(pcs))
+  })
+  await page.reload()
+  await page.getByRole('button', { name: 'Tira dadi', exact: true }).click()
+  const dice = page.getByRole('complementary', { name: 'Tiro di dadi' })
+  await dice.getByLabel('Attacco con arma').selectOption('primary')
+  await dice.getByLabel('Dadi tirati al tavolo').check()
+  await dice.getByLabel('Difficoltà', { exact: true }).fill('5')
+  await dice.getByLabel('Dado Speranza', { exact: true }).fill('10')
+  await dice.getByLabel('Dado Paura', { exact: true }).fill('5')
+  await dice.getByRole('button', { name: 'Registra il tiro', exact: true }).click()
+  await expect(dice.getByRole('button', { name: 'Tira danni 1d8+6', exact: true })).toBeVisible()
+  const effects = await page.evaluate(() => JSON.parse(localStorage.getItem('daggerheart-gm-helper:pcs')!)[0].effects)
+  expect(effects).toEqual([])
+  await dice.getByRole('button', { name: 'Tira danni 1d8+6', exact: true }).click()
+  await expect(dice.getByRole('button', { name: 'Tira danni 1d8+6', exact: true })).toBeVisible()
+})

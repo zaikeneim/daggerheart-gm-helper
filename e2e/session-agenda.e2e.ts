@@ -1,0 +1,112 @@
+import { expect, test, type Page } from '@playwright/test'
+
+function agenda(page: Page) {
+  return page.getByRole('region', { name: 'Prossima sessione', exact: true })
+}
+
+async function setDate(page: Page, date: string) {
+  await agenda(page).getByRole('button', { name: /Pianifica data|Modifica data/ }).click()
+  const dialog = page.getByRole('dialog', { name: /Data della sessione/ })
+  await dialog.getByLabel('Data dell’incontro').fill(date)
+  await dialog.getByRole('button', { name: 'Salva data' }).click()
+  await expect(dialog).toBeHidden()
+}
+
+test('la data resta nella propria campagna e fuori dallo schermo giocatori', async ({ page, context }) => {
+  await page.goto('/#/sessione')
+  await setDate(page, '2028-02-29')
+  await expect(agenda(page).locator('time')).toHaveAttribute('datetime', '2028-02-29')
+  await page.reload()
+  await expect(agenda(page).locator('time')).toHaveText('29 febbraio 2028')
+  const players = await context.newPage()
+  await players.goto('/?schermo=giocatori')
+  await expect(players.getByText('29 febbraio 2028', { exact: false })).toHaveCount(0)
+  await expect(players.getByRole('heading', { name: 'Prossima sessione' })).toHaveCount(0)
+  await players.close()
+
+  await page.locator('.campaign-button').click()
+  await page.getByRole('button', { name: '+ Nuova campagna…', exact: true }).click()
+  const create = page.getByRole('dialog', { name: 'Crea nuova campagna', exact: true })
+  await create.getByRole('textbox').fill('Secondo tavolo')
+  await create.getByRole('button', { name: 'Crea campagna', exact: true }).click()
+  await expect(page.locator('.campaign-button')).toContainText('Secondo tavolo')
+  await expect(agenda(page)).toContainText('Data da definire')
+  await setDate(page, '2028-03-19')
+  await expect(agenda(page).locator('time')).toHaveAttribute('datetime', '2028-03-19')
+
+  await page.locator('.campaign-button').click()
+  await page.getByRole('button', { name: /La mia campagna/ }).last().click()
+  await expect(agenda(page).locator('time')).toHaveAttribute('datetime', '2028-02-29')
+  await agenda(page).getByRole('button', { name: 'Modifica data' }).click()
+  await page.getByRole('dialog', { name: /Data della sessione/ }).getByRole('button', { name: 'Rimuovi data' }).click()
+  await expect(agenda(page)).toContainText('Data da definire')
+})
+
+test('avviare la sessione dalla plancia libera la data per l’incontro seguente', async ({ page }) => {
+  await page.goto('/#/sessione')
+  await setDate(page, '2028-02-29')
+  await page.getByRole('button', { name: 'Inizia nuova sessione', exact: true }).click()
+  await page.getByRole('button', { name: 'Salta per questa volta' }).click()
+  await expect(page).toHaveURL(/#\/sessione$/)
+  await expect(agenda(page)).toContainText('Sessione 3 · Data da definire')
+  await page.reload()
+  await expect(agenda(page)).toContainText('Sessione 3 · Data da definire')
+})
+
+test('una bozza di agenda perde validità quando un’altra finestra salva', async ({ page, context }) => {
+  await page.goto('/#/sessione')
+  await setDate(page, '2028-02-20')
+  const other = await context.newPage()
+  await other.goto('/#/sessione')
+  await agenda(page).getByRole('button', { name: 'Modifica data' }).click()
+  await setDate(other, '2028-03-08')
+  const stale = page.getByRole('dialog', { name: /Data della sessione/ })
+  await stale.getByLabel('Data dell’incontro').fill('2028-03-22')
+  await stale.getByRole('button', { name: 'Salva data' }).click()
+  await expect(stale.getByRole('alert')).toContainText('Riapri la data del prossimo incontro')
+  await page.reload()
+  await expect(agenda(page).locator('time')).toHaveAttribute('datetime', '2028-03-08')
+})
+
+test('avviare da una finestra obsoleta conserva la data salvata altrove', async ({ page, context }) => {
+  await page.goto('/#/sessione')
+  const other = await context.newPage()
+  await other.goto('/#/sessione')
+  await page.getByRole('button', { name: 'Inizia nuova sessione', exact: true }).click()
+  await setDate(other, '2028-02-29')
+  await page.getByRole('button', { name: 'Salta per questa volta' }).click()
+  await expect(page.getByText('Impossibile avviare la sessione con il salvataggio corrente.', { exact: false })).toBeVisible()
+  await page.reload()
+  await expect(agenda(page)).toContainText('Sessione 2 · 29 febbraio 2028')
+})
+
+test('ordine dei pannelli da tastiera, migrazione delle preferenze e ripristino', async ({ page }, info) => {
+  await page.addInitScript(() => {
+    const key = 'cuore-della-tavola:plancia'
+    if (!localStorage.getItem(key)) localStorage.setItem(key, '{"suggestions":false,"campaign":true}')
+  })
+  await page.goto('/#/sessione')
+  await expect(page.getByText('Cosa succede ora?', { exact: true })).toBeHidden()
+  await page.getByText('Personalizza plancia', { exact: true }).click()
+  const move = page.getByRole('button', { name: 'Sposta Prossima sessione prima', exact: true })
+  await move.focus()
+  await page.keyboard.press('Space')
+  await expect(move).toBeFocused()
+  await expect(move).toHaveAttribute('aria-disabled', 'true')
+  const panels = page.getByRole('complementary', { name: 'Risorse e Paura' })
+  await expect(panels.locator(':scope > section').first()).toHaveAccessibleName('Prossima sessione')
+  await page.reload()
+  await expect(panels.locator(':scope > section').first()).toHaveAccessibleName('Prossima sessione')
+  await setDate(page, '2028-02-29')
+  await page.getByText('Personalizza plancia', { exact: true }).click()
+  await page.getByRole('checkbox', { name: 'Prossima sessione', exact: true }).uncheck()
+  await expect(agenda(page)).toHaveCount(0)
+  await page.setViewportSize({ width: 390, height: 900 })
+  await page.getByRole('button', { name: 'Ripristina pannelli' }).click()
+  await expect(panels.locator(':scope > section').first()).toHaveAccessibleName('Conti alla rovescia')
+  await expect(agenda(page).locator('time')).toHaveAttribute('datetime', '2028-02-29')
+  await expect(page.getByText('Cosa succede ora?', { exact: true })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await page.screenshot({ path: info.outputPath('agenda-sessione.png'), fullPage: true })
+})

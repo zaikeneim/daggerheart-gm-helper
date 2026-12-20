@@ -1,0 +1,62 @@
+import { expect, test, type Page } from '@playwright/test'
+async function seed(page: Page) {
+  await page.goto('/#/pg'); await page.getByRole('button', { name: '+ Nuovo PG' }).click()
+  await page.evaluate(() => {
+    const template = { id: 't', name: 'Avversario originale', source: 'custom', tier: 1, type: 'Standard', difficulty: 12, major: 5, severe: 10, hp: 6, stress: 3, atk: 0, damage: 'd6+1', damageType: 'phy', range: 'Melee', description: '', motives: '', attackName: 'Attacco inventato', experiences: [], features: [{ name: 'Impulso inventato', kind: 'Reaction', text: 'Esito inventato.', fearCost: 1, stressCost: 1 }, { name: 'Risveglio (Evoluzione)', kind: 'Reaction', text: 'Innesco ed esito inventati.' }] }
+    localStorage.setItem('daggerheart-gm-helper:combat', JSON.stringify({ id: 'c', name: 'Scontro inventato', startedAt: 0, environment: null, adversaries: ['a', 'b'].map((id) => ({ id, label: `Nemico ${id}`, template, hpMarked: 2, stressMarked: 1, acted: false, defeated: false, tokens: 7, conditions: [], notes: '' })) }))
+    localStorage.setItem('daggerheart-gm-helper:fear', '2')
+  })
+  await page.goto('/#/scontro'); await page.reload()
+}
+const read = (page: Page) => page.evaluate(() => ({ combat: JSON.parse(localStorage.getItem('daggerheart-gm-helper:combat')!), fear: Number(localStorage.getItem('daggerheart-gm-helper:fear')) }))
+const card = (page: Page) => page.locator('.card').filter({ has: page.getByRole('heading', { name: 'Nemico a', exact: true }) })
+async function openFeature(page: Page, name: string) {
+  const c = card(page)
+  if (!await c.getByRole('button', { name, exact: true }).isVisible()) await c.getByText('Usa una caratteristica · costi e Riflettori', { exact: true }).click()
+  await c.getByRole('button', { name, exact: true }).click()
+  return page.getByRole('dialog', { name: `Nemico a · ${name}`, exact: true })
+}
+test('Accumulo condiviso persiste, si paga atomicamente e rimane privato', async ({ page }) => {
+  await seed(page)
+  await page.getByText('Accumuli condivisi · 0', { exact: true }).click()
+  await page.getByText('Nuovo accumulo', { exact: true }).click()
+  await page.getByLabel('Nome del nuovo accumulo', { exact: true }).fill('Risonanza inventata')
+  const creation = page.getByRole('group', { name: 'Partecipanti al nuovo accumulo', exact: true })
+  await creation.getByLabel('Nemico a', { exact: true }).check(); await creation.getByLabel('Nemico b', { exact: true }).check()
+  await page.getByRole('button', { name: 'Crea accumulo vuoto', exact: true }).click()
+  await page.getByRole('button', { name: 'Aggiungi un gettone a Risonanza inventata', exact: true }).click()
+  await page.reload()
+  expect((await read(page)).combat.pools[0]).toMatchObject({ value: 1, memberIds: ['a', 'b'] })
+  const modal = await openFeature(page, 'Impulso inventato')
+  const id = (await read(page)).combat.pools[0].id
+  await modal.getByRole('combobox', { name: 'Accumulo da spendere', exact: true }).selectOption(id)
+  await modal.getByLabel('Gettoni dell’accumulo', { exact: true }).fill('2')
+  await modal.getByLabel('Confermo momento, portata e costi della caratteristica', { exact: true }).check()
+  await modal.getByRole('button', { name: 'Paga tutti i costi e registra', exact: true }).click()
+  await expect(modal.getByRole('alert')).toContainText('gettoni insufficienti')
+  expect((await read(page)).fear).toBe(2)
+  await modal.getByLabel('Gettoni dell’accumulo', { exact: true }).fill('1')
+  await modal.getByRole('button', { name: 'Paga tutti i costi e registra', exact: true }).click()
+  const done = await read(page)
+  expect(done.fear).toBe(1); expect(done.combat.pools[0].value).toBe(0)
+  expect(done.combat.adversaries[0]).toMatchObject({ stressMarked: 2, tokens: 7 })
+  const screen = await page.context().newPage(); await screen.goto('/?schermo=giocatori')
+  await expect(screen.getByText(/Risonanza inventata/)).toHaveCount(0)
+})
+test('Evoluzione una volta per scena, recuperi e nuovo attacco nella sola istanza', async ({ page }, info) => {
+  await seed(page)
+  let modal = await openFeature(page, 'Risveglio (Evoluzione)')
+  await modal.getByLabel('PF da liberare', { exact: true }).fill('2')
+  await modal.getByLabel('Stress da liberare', { exact: true }).fill('1')
+  await modal.getByLabel('Nuovo ATT', { exact: true }).fill('4')
+  await modal.getByLabel('Nuovo danno', { exact: true }).fill('2d8+3')
+  await modal.getByLabel('Confermo momento, portata e costi della caratteristica', { exact: true }).check()
+  for (const width of [1280, 1600, 1920]) { await page.setViewportSize({ width, height: 1000 }); await page.screenshot({ path: info.outputPath(`evoluzione-${width}.png`) }); expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false) }
+  await modal.getByRole('button', { name: 'Paga tutti i costi e registra', exact: true }).click()
+  expect((await read(page)).combat.adversaries[0]).toMatchObject({ hpMarked: 0, stressMarked: 0, evolutionUsed: true, template: { atk: 4, damage: '2d8+3' } })
+  expect((await read(page)).combat.adversaries[1].template.atk).toBe(0)
+  await page.getByRole('button', { name: 'Nuovo turno GM', exact: true }).click()
+  modal = await openFeature(page, 'Risveglio (Evoluzione)')
+  await expect(modal.getByRole('alert')).toContainText('già utilizzata')
+  await expect(modal.getByRole('button', { name: 'Paga tutti i costi e registra', exact: true })).toBeDisabled()
+})

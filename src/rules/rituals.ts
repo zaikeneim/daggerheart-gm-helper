@@ -1,0 +1,294 @@
+import type { LastRoll, PC, TraitKey } from '../types.ts'
+import type { DualityResult } from './dice.ts'
+import { spellcastChoices } from './classAccess.ts'
+import { classInfo } from './classes.ts'
+import { domainLabel, tierOfLevel } from './constants.ts'
+
+/**
+ * Rituali di Dominio, regola opzionale homebrew 2.0 del tavolo (testo completo in `src/data/homebrew/rituals-v2.0.md`).
+ * Ogni Dominio ha una tradizione rituale; si celebrano soltanto rituali conosciuti dei propri Domini. Il rito cambia la
+ * finzione: non assegna danni, condizioni, risorse o benefici numerici di carte e privilegi.
+ */
+
+export const RITUAL_DOMAINS = ['Arcana', 'Blade', 'Bone', 'Codex', 'Grace', 'Midnight', 'Sage', 'Splendor', 'Valor', 'Dread'] as const
+export type RitualDomain = typeof RITUAL_DOMAINS[number]
+const TRAITS: readonly TraitKey[] = ['agility', 'strength', 'finesse', 'instinct', 'presence', 'knowledge']
+
+/** Tradizione di ogni Dominio: che cosa può cambiare, il confine, il tratto di chi non ha un Tratto da Incantatore */
+export const RITUAL_TRADITIONS: Record<RitualDomain, { name: string; scope: string; boundary: string; traits: readonly TraitKey[] }> = {
+  Arcana: { name: 'Elementalismo', scope: 'acqua, fuoco, aria, roccia, fenomeni atmosferici, energia magica grezza', boundary: 'nessun danno diretto travestito da fenomeno', traits: ['instinct'] },
+  Blade: { name: 'Giuramento d’Acciaio', scope: 'armi e la loro memoria, giuramenti di battaglia, duelli d’onore, consacrare un campo di scontro', boundary: 'non migliora le statistiche delle armi', traits: ['strength', 'presence'] },
+  Bone: { name: 'Ossomanzia', scope: 'corpo, istinto, sangue e ossa; leggere tracce, morti e branchi; resistere a fame, freddo e fatica nella finzione', boundary: 'non dà PF, Evasione o azioni extra', traits: ['instinct', 'agility'] },
+  Codex: { name: 'Glifismo', scope: 'sigilli, scritture, circuiti magici, oggetti incantati, spostare cose attraverso lo spazio', boundary: 'non è onnipotente «perché è scritto»', traits: ['knowledge'] },
+  Grace: { name: 'Incantamento', scope: 'illusioni, apparenze, emozioni, fascino, voci e parole che arrivano lontano', boundary: 'non obbliga una creatura ad agire contro sé stessa', traits: ['presence'] },
+  Midnight: { name: 'Umbromanzia', scope: 'ombre, segreti, sonno, sogni, occultare luoghi, maledizioni narrative', boundary: 'non applica la condizione Nascosto né maledizioni meccaniche', traits: ['finesse', 'instinct'] },
+  Sage: { name: 'Verdemanzia', scope: 'animali, piante, stagioni, sensi animali, placare o richiamare creature selvatiche', boundary: 'non acquisisce statistiche da creature', traits: ['instinct'] },
+  Splendor: { name: 'Vitalismo', scope: 'vita e morte, malattie narrative, spiriti dei defunti, purificare luoghi e acque', boundary: 'non cura PF e non resuscita', traits: ['presence', 'knowledge'] },
+  Valor: { name: 'Baluardo', scope: 'barriere, protezione di luoghi e persone, giuramenti di difesa, resistere a catastrofi', boundary: 'non dà slot Armatura né riduzione del danno', traits: ['strength', 'presence'] },
+  // facoltativa: il tratto si concorda al tavolo
+  Dread: { name: 'Disfacimento', scope: 'decadimento, paura, rovina, tempo che corrode', boundary: 'non tocca la riserva di Paura del GM', traits: TRAITS },
+}
+
+export const RITUAL_POWERS = {
+  minor: { name: 'Minore', weight: 2, difficulty: 11, steps: 4, study: 1, backlash: 'danno Minore (1 PF)' },
+  medium: { name: 'Media', weight: 3, difficulty: 14, steps: 6, study: 2, backlash: 'danno Maggiore (2 PF se non ridotto)' },
+  major: { name: 'Maggiore', weight: 4, difficulty: 17, steps: 6, study: 3, backlash: 'danno Grave (3 PF se non ridotto)' },
+  extreme: { name: 'Estrema', weight: 5, difficulty: 20, steps: 8, study: 4, backlash: 'danno Grave (3 PF se non ridotto) e una conseguenza rilevante di scena' },
+} as const
+export const RITUAL_AREAS = { individual: { name: 'Individuale', multiplier: 1 }, small: { name: 'Piccola', multiplier: 2 }, large: { name: 'Grande', multiplier: 3 }, huge: { name: 'Enorme', multiplier: 4 } } as const
+/** Peso massimo canalizzabile per Rango */
+export const CHANNEL_LIMITS = [6, 8, 10, 12] as const
+/** Ogni co-celebrante allarga il limite di 1, fino a questo massimo */
+export const MAX_CHORUS = 2
+/** Speranze che riducono di 1 lo Stress totale, una volta per rito */
+export const HOPE_DISCOUNT = 2
+export const RITUAL_ORIGINS = { creation: 'Creazione del personaggio', discovery: 'Scoperta e studio', insight: 'Intuizione di Rango', reward: 'Ricompensa del GM' } as const
+export type RitualPower = keyof typeof RITUAL_POWERS
+export type RitualArea = keyof typeof RITUAL_AREAS
+export type RitualOrigin = keyof typeof RITUAL_ORIGINS
+export type RitualOutcome = 'crit' | 'successHope' | 'successFear' | 'failureHope' | 'failureFear'
+
+/** Sapere specifico annotato sulla scheda: la Potenza è fissata, area e bersagli si scelgono al momento */
+export interface KnownRitual {
+  id: string; pcId: string; name: string; domain: RitualDomain; power: RitualPower
+  intent: string; trait: TraitKey; catalyst: string; origin: RitualOrigin
+}
+export interface RitualDefinition {
+  knownId: string; leadId: string; area: RitualArea
+  intent: string; targets: string; duration: string; preparations: string
+  /** Facoltativa: senza testo la decide il GM al momento */
+  fearComplication: string
+  failureA: string; failureB: string
+  inConflict: boolean; threat: string; preparationDC: number
+  /** Il GM conferma che l'intento resta in quello del rituale conosciuto e nei confini dei Rituali. */
+  confirmed: boolean
+  retryOf?: string; newApproach?: string
+}
+export interface RitualPending {
+  id: string; leadId: string; coIds: string[]; group: boolean; reactionDifficulty: number
+  /** Il primo è il Tiro Rituale del celebrante (già con il bonus di gruppo); poi le reazioni dei co-celebranti, nello stesso ordine. */
+  rolls: DualityResult[]
+  /** Solo i partecipanti paganti: altre schede possono continuare a cambiare. */
+  paidSignature: string
+  notes: string[]; weight: number; stress: number; catalystName: string
+}
+export interface RitualRecord extends RitualDefinition {
+  id: string; name: string; domain: RitualDomain; power: RitualPower; createdAt: number
+  progress: number; consequences: number | null
+  consequencePending: boolean; preparationReceipts: number[]
+  status: 'preparing' | 'ready' | 'rolled' | 'resolved' | 'abandoned'
+  pending?: RitualPending
+  resolution?: { outcome: RitualOutcome; text: string; failureChoice?: 'a' | 'b'; manualOrdinary: boolean }
+  notes: string[]
+}
+export interface RitualsState { enabled: boolean; known: KnownRitual[]; rites: RitualRecord[] }
+export interface RitualBudget { baseWeight: number; weight: number; tier: number; tierLimit: number; chorus: number; limit: number; stress: number; difficulty: number; steps: number; catalystUseful: boolean }
+export const emptyRituals = (): RitualsState => ({ enabled: false, known: [], rites: [] })
+
+const OUTCOMES: RitualOutcome[] = ['crit', 'successHope', 'successFear', 'failureHope', 'failureFear']
+const STATUSES: RitualRecord['status'][] = ['preparing', 'ready', 'rolled', 'resolved', 'abandoned']
+const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
+const text = (value: unknown): value is string => typeof value === 'string' && !!value.trim()
+const integer = (value: unknown, min = 0): value is number => Number.isSafeInteger(value) && (value as number) >= min
+const unique = (values: unknown[]) => new Set(values).size === values.length
+const strings = (value: unknown): value is string[] => Array.isArray(value) && Array.from(value).every((entry) => typeof entry === 'string')
+const key = <T extends object>(table: T, value: unknown): value is keyof T => typeof value === 'string' && Object.hasOwn(table, value)
+const isDomain = (value: unknown): value is RitualDomain => typeof value === 'string' && (RITUAL_DOMAINS as readonly string[]).includes(value)
+const available = (pc: PC) => !pc.dead && !pc.unconscious && integer(pc.hpMax, 1) && integer(pc.hpMarked) && pc.hpMarked < pc.hpMax
+
+/** Domini della classe e quello preso con la multiclasse */
+export function ritualDomains(pc: Pick<PC, 'classId' | 'multiclassDomain'>): RitualDomain[] {
+  return [...new Set([...classInfo(pc.classId).domains, pc.multiclassDomain])].filter(isDomain)
+}
+
+/** Chi ha un Tratto da Incantatore lo usa sempre; gli altri scelgono un tratto della tradizione */
+export function ritualTraitChoices(pc: Pick<PC, 'spellcastTrait' | 'multiclass'>, domain: RitualDomain): TraitKey[] {
+  const spell = spellcastChoices(pc)
+  return spell.length ? spell : [...RITUAL_TRADITIONS[domain].traits]
+}
+
+export const ritualDomainLabel = (domain: RitualDomain) => `${domainLabel(domain)} · ${RITUAL_TRADITIONS[domain].name}`
+
+function knownShapeProblem(value: unknown): string | null {
+  if (!object(value) || !text(value.id) || !text(value.pcId) || !text(value.name) || !text(value.intent) || !isDomain(value.domain) || !key(RITUAL_POWERS, value.power) || !TRAITS.includes(value.trait as TraitKey) || typeof value.catalyst !== 'string' || !key(RITUAL_ORIGINS, value.origin)) return 'Rituale conosciuto non valido: servono nome, Dominio, Potenza, intento, tratto e provenienza.'
+  if (value.origin === 'creation' && !['minor', 'medium'].includes(value.power as string)) return 'Alla creazione del personaggio si conosce un rituale Minore o Medio.'
+  return null
+}
+
+/** Il PG può celebrare il rituale adesso: Dominio posseduto e tratto coerente con la scheda attuale */
+export function celebrantProblem(pc: PC, known: KnownRitual | undefined): string | null {
+  if (!known) return 'Il celebrante deve conoscere il rituale.'
+  const shape = knownShapeProblem(known)
+  if (shape) return shape
+  if (pc.id !== known.pcId) return 'Il rituale appartiene a un altro personaggio.'
+  if (!ritualDomains(pc).includes(known.domain)) return `${pc.name} non ha il Dominio ${domainLabel(known.domain)}: può studiare «${known.name}» ma non celebrarlo.`
+  if (!ritualTraitChoices(pc, known.domain).includes(known.trait)) return spellcastChoices(pc).length ? `«${known.name}»: chi ha un Tratto da Incantatore lo usa sempre nel Tiro Rituale; aggiorna il tratto annotato.` : `«${known.name}»: il tratto annotato non è fra quelli della tradizione ${RITUAL_TRADITIONS[known.domain].name}.`
+  return null
+}
+
+function definitionProblem(value: unknown): string | null {
+  if (!object(value)) return 'Definizione del rito non valida.'
+  if (!text(value.knownId) || !text(value.leadId)) return 'Scegli il celebrante e il rituale che conosce.'
+  if (['intent', 'targets', 'duration', 'failureA', 'failureB'].some((k) => !text(value[k]))) return 'Completa intento, bersagli, durata ed entrambe le catastrofi annunciate per il fallimento.'
+  if (typeof value.preparations !== 'string' || typeof value.fearComplication !== 'string') return 'Preparativi e complicazione devono essere testo.'
+  if (!key(RITUAL_AREAS, value.area)) return 'Area rituale non valida.'
+  if (typeof value.inConflict !== 'boolean' || typeof value.threat !== 'string' || !integer(value.preparationDC, 1) || value.confirmed !== true) return 'Conferma intento e confini del rito, la scena e la Difficoltà dei preparativi.'
+  if (value.retryOf !== undefined && !text(value.retryOf)) return 'Riferimento del tentativo precedente non valido.'
+  if (value.newApproach !== undefined && typeof value.newApproach !== 'string') return 'Il cambiamento concreto nella finzione deve essere descritto.'
+  return null
+}
+
+function rollProblem(roll: unknown): string | null {
+  if (!object(roll) || !integer(roll.hope, 1) || !integer(roll.fear, 1) || !Number.isSafeInteger(roll.total) || !Number.isSafeInteger(roll.modifier) || !Number.isSafeInteger(roll.extra) || !Number.isSafeInteger(roll.advantageApplied) || !Array.isArray(roll.advantageDice) || !Array.from(roll.advantageDice).every((n) => integer(n, 1) && n <= 1000) || typeof roll.withHope !== 'boolean' || typeof roll.crit !== 'boolean' || (roll.success !== undefined && typeof roll.success !== 'boolean')) return 'Dadi dell’attivazione rituale non validi.'
+  if ((roll.hopeSides !== undefined && ![12, 20].includes(roll.hopeSides as number)) || (roll.fearSides !== undefined && !integer(roll.fearSides, 1)) || roll.hope > (roll.hopeSides as number | undefined ?? 12) || roll.fear > (roll.fearSides as number | undefined ?? 12) || (roll.difficulty !== undefined && !integer(roll.difficulty, 1))) return 'Facce o Difficoltà del tiro rituale non valide.'
+  return null
+}
+
+function pendingProblem(value: unknown): string | null {
+  if (!object(value) || !text(value.id) || !text(value.leadId) || !strings(value.coIds) || typeof value.group !== 'boolean' || !integer(value.reactionDifficulty, 1) || !Array.isArray(value.rolls) || !text(value.paidSignature) || !strings(value.notes) || typeof value.catalystName !== 'string' || !integer(value.weight, 1) || !integer(value.stress, 1)) return 'Attivazione rituale pagata non valida.'
+  const ids = [value.leadId, ...Array.from(value.coIds)]
+  if (!ids.every(text) || !unique(ids) || (value.group && value.coIds.length === 0) || value.rolls.length !== (value.group ? ids.length : 1) || value.stress < ids.length) return 'Partecipanti o risultati dell’attivazione rituale non validi.'
+  for (const roll of Array.from(value.rolls)) {
+    const issue = rollProblem(roll)
+    if (issue) return issue
+  }
+  return null
+}
+
+/** Non ripara né abilita dati importati: un modulo incoerente resta da correggere esplicitamente. */
+export function ritualStateProblem(state: unknown): string | null {
+  if (!object(state) || typeof state.enabled !== 'boolean' || !Array.isArray(state.known) || !Array.isArray(state.rites)) return 'Modulo Rituali di Dominio non valido: attivazione, rituali conosciuti e riti devono essere espliciti.'
+  if (Array.from(state.known).some((entry) => knownShapeProblem(entry)) || !unique(state.known.map((entry) => object(entry) ? entry.id : undefined))) return 'Rituali conosciuti non validi o duplicati.'
+  if (!unique(Array.from(state.rites).map((entry) => object(entry) ? entry.id : undefined))) return 'Identificatori dei riti duplicati.'
+  for (const value of Array.from(state.rites)) {
+    const issue = definitionProblem(value)
+    if (issue) return issue
+    const r = value as unknown as RitualRecord
+    if (!text(r.id) || !text(r.name) || !isDomain(r.domain) || !key(RITUAL_POWERS, r.power) || !integer(r.createdAt) || !integer(r.progress) || !STATUSES.includes(r.status) || typeof r.consequencePending !== 'boolean' || !Array.isArray(r.preparationReceipts) || !Array.from(r.preparationReceipts).every((ts) => integer(ts) && ts > r.createdAt) || !unique(r.preparationReceipts) || !strings(r.notes)) return 'Stato, tempi o ricevute del rito non validi.'
+    const steps = RITUAL_POWERS[r.power].steps
+    if (r.progress > steps || (r.consequences !== null && (!integer(r.consequences) || r.consequences > steps)) || (r.consequencePending && r.consequences !== 0)) return 'Conti rituali non validi.'
+    if (r.consequencePending && !['preparing', 'ready'].includes(r.status)) return 'L’evento delle conseguenze deve essere risolto prima dell’attivazione o dell’abbandono.'
+    if ((!r.inConflict && (r.progress !== 0 || r.consequences !== null)) || (r.consequences !== null && !text(r.threat))) return 'I Conti richiedono conflitto e una minaccia dichiarata.'
+    if ((r.status === 'preparing' && r.progress === 0) || (['ready', 'rolled', 'resolved'].includes(r.status) && r.progress !== 0)) return 'Avanzamento e fase del rito non coincidono.'
+    if (r.status === 'rolled') {
+      const paid = pendingProblem(r.pending)
+      if (paid) return paid
+      if (r.pending!.leadId !== r.leadId) return 'Il celebrante deve guidare l’attivazione.'
+      if (r.resolution !== undefined) return 'Un rito da risolvere non può avere già un esito definitivo.'
+    } else if (r.pending !== undefined) return 'Attivazione pagata presente in una fase rituale non valida.'
+    if (r.status === 'resolved') {
+      const resolution = r.resolution
+      if (!object(resolution) || !OUTCOMES.includes(resolution.outcome as RitualOutcome) || !text(resolution.text) || typeof resolution.manualOrdinary !== 'boolean' || (resolution.failureChoice !== undefined && !['a', 'b'].includes(resolution.failureChoice as string)) || (String(resolution.outcome).startsWith('failure') && resolution.failureChoice === undefined)) return 'Esito definitivo del rito non valido.'
+    } else if (r.resolution !== undefined) return 'Esito definitivo presente prima della risoluzione del rito.'
+    if (r.retryOf !== undefined) {
+      const prior = Array.from(state.rites).find((entry) => object(entry) && entry.id === r.retryOf) as RitualRecord | undefined
+      if (!prior || prior.id === r.id || prior.status !== 'resolved' || typeof prior.resolution?.outcome !== 'string' || !prior.resolution.outcome.startsWith('failure') || !text(r.newApproach)) return 'Un nuovo tentativo richiede un rito fallito e un cambiamento concreto nella finzione.'
+    }
+  }
+  return null
+}
+
+/** Aggiunge o aggiorna un rituale conosciuto. Un rituale di un Dominio non posseduto si può studiare, non celebrare. */
+export function saveKnownRitual(state: RitualsState, pcs: PC[], known: KnownRitual): { state?: RitualsState; problem?: string } {
+  const issue = ritualStateProblem(state)
+  if (issue) return { problem: issue }
+  if (!state.enabled) return { problem: 'Attiva i Rituali di Dominio prima di annotare i rituali conosciuti.' }
+  const shape = knownShapeProblem(known)
+  if (shape) return { problem: shape }
+  const matches = pcs.filter((p) => p.id === known.pcId)
+  if (matches.length !== 1) return { problem: 'Scegli un solo PG valido per il rituale conosciuto.' }
+  const pc = matches[0]
+  if (ritualDomains(pc).includes(known.domain) && !ritualTraitChoices(pc, known.domain).includes(known.trait)) return { problem: celebrantProblem(pc, known) ?? 'Tratto non valido.' }
+  const previous = state.known.find((k) => k.id === known.id)
+  if (previous && previous.pcId !== known.pcId) return { problem: 'Un rituale conosciuto non passa da un PG all’altro: annotalo sul nuovo PG.' }
+  const busy = previous && state.rites.some((r) => r.knownId === known.id && ['preparing', 'ready', 'rolled'].includes(r.status))
+  if (busy && (previous.power !== known.power || previous.domain !== known.domain)) return { problem: 'Un rito in corso usa questo rituale: Dominio e Potenza restano fissi finché non è risolto o abbandonato.' }
+  const copy: KnownRitual = { ...known, name: known.name.trim(), intent: known.intent.trim(), catalyst: known.catalyst.trim() }
+  return { state: { ...state, known: previous ? state.known.map((k) => k.id === known.id ? copy : k) : [...state.known, copy] } }
+}
+
+export function forgetKnownRitual(state: RitualsState, id: string): { state?: RitualsState; note?: string; problem?: string } {
+  const issue = ritualStateProblem(state)
+  if (issue) return { problem: issue }
+  if (!state.enabled) return { problem: 'I Rituali di Dominio sono disattivati.' }
+  const known = state.known.find((k) => k.id === id)
+  if (!known) return { problem: 'Rituale conosciuto non trovato.' }
+  if (state.rites.some((r) => r.knownId === id && ['preparing', 'ready', 'rolled'].includes(r.status))) return { problem: 'Un rito in corso usa questo rituale: risolvilo o abbandonalo prima.' }
+  return { state: { ...state, known: state.known.filter((k) => k.id !== id) }, note: `«${known.name}» tolto dai rituali conosciuti; i riti già celebrati restano nel registro.` }
+}
+
+/** Peso, limite di canalizzazione e costo. Il Peso non si spende: decide limite e Stress. */
+export function budgetRitual(lead: Pick<PC, 'level'>, rite: { power: RitualPower; area: RitualArea }, catalyst: boolean, coCount = 0, anchorLimit?: number): { plan?: RitualBudget; problem?: string } {
+  if (!integer(lead.level, 1) || lead.level > 10 || typeof catalyst !== 'boolean' || !integer(coCount) || !key(RITUAL_POWERS, rite.power) || !key(RITUAL_AREAS, rite.area)) return { problem: 'Livello, Potenza, area, co-celebranti o catalizzatore non validi.' }
+  if (anchorLimit !== undefined && !integer(anchorLimit, 1)) return { problem: 'Indica il Peso massimo autorizzato dall’Ancoraggio per questo rito.' }
+  const power = RITUAL_POWERS[rite.power], baseWeight = power.weight * RITUAL_AREAS[rite.area].multiplier
+  const weight = catalyst ? Math.ceil(baseWeight / 2) : baseWeight
+  const tier = tierOfLevel(lead.level), tierLimit = CHANNEL_LIMITS[tier - 1], chorus = Math.min(MAX_CHORUS, coCount), limit = tierLimit + chorus
+  const allowed = Math.max(limit, anchorLimit ?? limit)
+  if (weight > allowed) return { problem: `Peso ${weight} oltre il limite di canalizzazione ${limit} (${tierLimit} del Rango ${tier}${chorus ? ` + Coro ${chorus}` : ''}): servono un catalizzatore, co-celebranti o un Ancoraggio autorizzato dal GM.` }
+  const stress = Math.max(1, Math.ceil(weight / 4))
+  return { plan: { baseWeight, weight, tier, tierLimit, chorus, limit, stress, difficulty: power.difficulty, steps: power.steps, catalystUseful: catalyst && (stress < Math.max(1, Math.ceil(baseWeight / 4)) || baseWeight > allowed) } }
+}
+
+export function createRitual(state: RitualsState, pcs: PC[], definition: RitualDefinition, id: string, now: number): { state?: RitualsState; problem?: string } {
+  const issue = ritualStateProblem(state) ?? definitionProblem(definition)
+  if (issue) return { problem: issue }
+  if (!state.enabled) return { problem: 'I Rituali di Dominio sono disattivati.' }
+  if (!text(id) || state.rites.some((r) => r.id === id) || !integer(now)) return { problem: 'Identificatore o data del rito non validi.' }
+  const matches = pcs.filter((p) => p.id === definition.leadId), lead = matches[0]
+  if (matches.length !== 1 || !available(lead)) return { problem: 'Scegli un celebrante disponibile nel gruppo.' }
+  const known = state.known.find((k) => k.id === definition.knownId && k.pcId === lead.id)
+  const problem = celebrantProblem(lead, known)
+  if (problem) return { problem }
+  if (definition.retryOf !== undefined) {
+    const old = state.rites.find((r) => r.id === definition.retryOf)
+    if (!old || old.status !== 'resolved' || !old.resolution?.outcome.startsWith('failure') || !text(definition.newApproach)) return { problem: 'Dopo un fallimento serve un cambiamento concreto nella finzione: bersaglio, preparazione, catalizzatore, luogo, alleati o minaccia.' }
+  }
+  const steps = RITUAL_POWERS[known!.power].steps
+  const rite: RitualRecord = { ...definition, id, name: known!.name, domain: known!.domain, power: known!.power, createdAt: now, progress: definition.inConflict ? steps : 0, consequences: definition.inConflict && text(definition.threat) ? steps : null, consequencePending: false, preparationReceipts: [], status: definition.inConflict ? 'preparing' : 'ready', notes: [] }
+  return { state: { ...state, rites: [...state.rites, rite] } }
+}
+
+export function recordRitualPreparation(state: RitualsState, pcs: PC[], ritualId: string, lastRoll: LastRoll | null, confirmed: boolean, difficulty = 13): { state?: RitualsState; note?: string; problem?: string } {
+  const issue = ritualStateProblem(state)
+  if (issue) return { problem: issue }
+  if (!state.enabled) return { problem: 'I Rituali di Dominio sono disattivati.' }
+  const rite = state.rites.find((r) => r.id === ritualId)
+  if (!rite || rite.status !== 'preparing' || rite.progress === 0) return { problem: 'Il rito non è in preparazione; completato il progresso serve una nuova azione per attivarlo.' }
+  if (rite.consequencePending) return { problem: 'Risolvi prima l’evento del Conto di conseguenze esaurito.' }
+  if (confirmed !== true || !integer(difficulty, 1)) return { problem: 'Conferma che il tiro risolto sia pertinente ai preparativi e indica la Difficoltà.' }
+  if (!lastRoll || lastRoll.reaction !== false || !['crit', 'hope', 'fear'].includes(lastRoll.kind) || !Number.isSafeInteger(lastRoll.total) || !integer(lastRoll.hope, 1) || !integer(lastRoll.fear, 1) || lastRoll.hope > 20 || lastRoll.fear > 20 || !integer(lastRoll.ts) || lastRoll.ts <= rite.createdAt || rite.preparationReceipts.includes(lastRoll.ts)) return { problem: 'Serve un nuovo tiro azione già risolto dopo l’inizio del rito, non una reazione o un tiro già contato.' }
+  const actors = pcs.filter((p) => p.name === lastRoll.who && available(p))
+  if (actors.length !== 1 || pcs.filter((p) => p.id === actors[0]?.id).length !== 1) return { problem: 'Il tiro deve appartenere a un partecipante disponibile e identificabile nel gruppo.' }
+  // Conti dinamici: critico 3/0, successo con Speranza 2/0, con Paura 1/1, fallimento con Speranza 0/2, con Paura 0/3
+  const success = lastRoll.kind === 'crit' || lastRoll.total >= difficulty
+  const progressTicks = lastRoll.kind === 'crit' ? 3 : success ? lastRoll.kind === 'hope' ? 2 : 1 : 0
+  const consequenceTicks = lastRoll.kind === 'crit' || success && lastRoll.kind === 'hope' ? 0 : success ? 1 : lastRoll.kind === 'hope' ? 2 : 3
+  const progress = Math.max(0, rite.progress - progressTicks), consequences = rite.consequences === null ? null : Math.max(0, rite.consequences - consequenceTicks)
+  const consequencePending = rite.consequences !== null && rite.consequences > 0 && consequences === 0
+  const note = `${actors[0].name}: preparazione di ${rite.name}, progresso ${rite.progress}→${progress}${rite.consequences === null ? '' : `, conseguenze ${rite.consequences}→${consequences}`}${progress === 0 ? '; rito pronto, serve una nuova azione del celebrante per attivarlo' : ''}${consequencePending ? '; accade l’evento annunciato: risolvilo prima di proseguire' : ''}. Risorse del tiro già risolte, nessun secondo premio.`
+  return { state: { ...state, rites: state.rites.map((r) => r.id === ritualId ? { ...r, progress, consequences, consequencePending, preparationReceipts: [...r.preparationReceipts, lastRoll.ts], status: progress === 0 ? 'ready' : 'preparing', notes: [...r.notes, note] } : r) }, note }
+}
+
+/** L'evento non cancella il rito né il progresso; se la scena lo permette il Conto riparte con una nuova conseguenza. */
+export function acknowledgeRitualConsequence(state: RitualsState, id: string, canContinue: boolean, newThreat?: string): { state?: RitualsState; note?: string; problem?: string } {
+  const issue = ritualStateProblem(state)
+  if (issue) return { problem: issue }
+  if (!state.enabled) return { problem: 'I Rituali di Dominio sono disattivati.' }
+  const rite = state.rites.find((r) => r.id === id)
+  if (!rite || !['preparing', 'ready'].includes(rite.status) || !rite.consequencePending || typeof canContinue !== 'boolean' || (newThreat !== undefined && typeof newThreat !== 'string')) return { problem: 'Non c’è un evento di conseguenze da risolvere o la scelta non è valida.' }
+  const threat = newThreat?.trim() ?? ''
+  if (!canContinue && threat) return { problem: 'Un rito interrotto non apre un nuovo Conto di conseguenze.' }
+  const note = `${rite.name}: evento delle conseguenze risolto; ${canContinue ? threat ? 'il Conto riparte con una nuova conseguenza dichiarata' : 'il rito può continuare, senza cancellare il progresso' : 'l’evento rende impossibile continuare: rito abbandonato'}.`
+  return { state: { ...state, rites: state.rites.map((r) => r.id === id ? { ...r, consequencePending: false, ...(threat ? { threat, consequences: RITUAL_POWERS[r.power].steps } : {}), status: canContinue ? r.status : 'abandoned', notes: [...r.notes, note] } : r) }, note }
+}
+
+export function abandonRitual(state: RitualsState, id: string): { state?: RitualsState; note?: string; problem?: string } {
+  const issue = ritualStateProblem(state)
+  if (issue) return { problem: issue }
+  if (!state.enabled) return { problem: 'I Rituali di Dominio sono disattivati.' }
+  const rite = state.rites.find((r) => r.id === id)
+  if (!rite || !['preparing', 'ready'].includes(rite.status)) return { problem: 'Puoi abbandonare soltanto un rito non ancora attivato; un rito già pagato va risolto.' }
+  const note = `${rite.name}: rito abbandonato prima del pagamento; ciò che è stato speso nelle azioni di preparazione resta speso.`
+  return { state: { ...state, rites: state.rites.map((r) => r.id === id ? { ...r, status: 'abandoned', consequencePending: false, notes: [...r.notes, note] } : r) }, note }
+}
