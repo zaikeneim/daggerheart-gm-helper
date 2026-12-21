@@ -5,9 +5,9 @@ import { useStore } from '../../store/useStore.ts'
 import { Modal } from '../common.tsx'
 import { Icon } from '../ui/Icon.tsx'
 import { notify } from '../ui/dialogStore.ts'
-import { t } from '../../i18n/i18n.ts'
+import { appLocale, t } from '../../i18n/i18n.ts'
 
-const dayLabel = new Intl.DateTimeFormat('it-IT', { dateStyle: 'long', timeZone: 'UTC' })
+const dayLabel = new Intl.DateTimeFormat(appLocale(), { dateStyle: 'long', timeZone: 'UTC' })
 
 export function SessionAgenda() {
   const scheduled = useStore((state) => state.campaign.nextSessionDate)

@@ -2,22 +2,36 @@ import { useState } from 'react'
 import { rollFate, type FateRoll } from '../../rules/variants.ts'
 import { useStore } from '../../store/useStore.ts'
 import { t } from '../../i18n/i18n.ts'
+import type { SavedResolution } from '../../features/table/actions/types.ts'
+import { useFreeRollReceipt } from '../../features/table/rolls/useFreeRollReceipt.ts'
+import { useTableDice } from './tableDice.ts'
+import { PhysicalDiceFields } from './PhysicalDiceFields.tsx'
 
-export function FateRoller() {
+export function FateRoller({ inline = false, onReceipt }: { inline?: boolean; onReceipt?: (receipt: SavedResolution) => void } = {}) {
   const addLog = useStore((s) => s.addLog)
   const [question, setQuestion] = useState('')
   const [atMost, setAtMost] = useState<number | ''>('')
   const [result, setResult] = useState<FateRoll | null>(null)
+  const [physical] = useTableDice()
+  const [face, setFace] = useState<number | ''>(''), [problem, setProblem] = useState('')
+  const { record, validate } = useFreeRollReceipt(onReceipt)
 
   function roll(die: 'hope' | 'fear') {
-    const r = rollFate(die, atMost === '' ? undefined : atMost)
+    const changed = inline && validate()
+    if (changed) return setProblem(changed)
+    if (inline && physical && (!Number.isSafeInteger(face) || Number(face) < 1 || Number(face) > 12)) return setProblem(t('Inserisci un risultato valido per ogni dado fisico.'))
+    const r = rollFate(die, atMost === '' ? undefined : atMost, inline && physical ? () => (Number(face) - .5) / 12 : Math.random)
+    setProblem(''); setFace('')
     setResult(r)
     const verdict = r.hit === undefined ? '' : r.hit ? t(' (≤ {atMost}: succede)', { atMost }) : t(' (> {atMost}: non succede)', { atMost })
     addLog('roll', t('Tiro del fato{question}: Dado {die} {value}{verdict}', { question: question ? ` — ${question}` : '', die: die === 'hope' ? t('Speranza') : t('Paura'), value: r.value, verdict }))
+    record(r.value, question || t('Fato'), 'd12')
   }
 
   return (
     <div className="stack">
+      {inline && <PhysicalDiceFields physical={physical} first={face} onFirst={setFace} sides={12} />}
+      {problem && <p role="alert">{problem}</p>}
       <p className="muted">
         {t('Per ciò che sfugge al controllo dei PG: un giocatore tira solo il Dado Speranza (fortuna) o Paura (minaccia). Nessuno guadagna Speranza o Paura. Decidete prima cosa significano i numeri.')}
       </p>

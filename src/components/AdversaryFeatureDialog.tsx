@@ -1,14 +1,15 @@
 import { useState } from 'react'
 import type { AdversaryInstance, AdversaryTemplate, Feature } from '../types.ts'
 import { commitAdversaryAction } from '../store/adversaryActions.ts'
-import { Modal } from './common.tsx'
 import { useStore } from '../store/useStore.ts'
 import { evolutionFeature } from '../rules/adversaryPools.ts'
 import { RANGE_IT } from '../rules/constants.ts'
 import { weredragonFeatureProblem } from '../rules/weredragon.ts'
 import { t } from '../i18n/i18n.ts'
+import { ResolutionSurface } from '../features/table/components/ResolutionSurface.tsx'
+import { rollCommandProblem, rollCommandStamp } from '../store/rollCommandGuard.ts'
 
-export function AdversaryFeatureDialog({ inst, feature, onClose }: { inst: AdversaryInstance; feature: Feature; onClose: () => void }) {
+export function AdversaryFeatureDialog({ inst, feature, onClose, onCommitted, inline = false }: { inst: AdversaryInstance; feature: Feature; onClose: () => void; onCommitted?: () => void; inline?: boolean }) {
   const [fear, setFear] = useState(feature.fearCost ?? 0), [stress, setStress] = useState(feature.stressCost ?? 0)
   const [confirmed, setConfirmed] = useState(false), [problem, setProblem] = useState('')
   const [overrideReason, setOverrideReason] = useState('')
@@ -19,7 +20,7 @@ export function AdversaryFeatureDialog({ inst, feature, onClose }: { inst: Adver
   const [attack, setAttack] = useState<Pick<AdversaryTemplate, 'atk' | 'damage' | 'damageType' | 'range'>>({ atk: inst.template.atk, damage: inst.template.damage, damageType: inst.template.damageType, range: inst.template.range })
   const pools = combat?.pools?.filter((p) => p.memberIds.includes(inst.id)) ?? []
   const locked = weredragonFeatureProblem(inst, feature.name)
-  return <Modal title={t('{label} · {name}', { label: inst.label, name: feature.name })} onClose={onClose}>
+  return <ResolutionSurface inline={inline} title={t('{label} · {name}', { label: inst.label, name: feature.name })} onClose={onClose}>
     <p>{feature.text}</p><p className="muted">{t('Conferma i costi di attivazione, non le conseguenze sul bersaglio. Un’azione usa Riflettori; passiva o reazione no. Conti, effetti e danni del testo rimangono da risolvere: pagare non equivale a eseguirli automaticamente.')}</p>
     {locked && <p role="alert">{locked}</p>}
     <div className="row"><label>{t('Paura della caratteristica')}<input type="number" min={0} value={fear} onChange={(e) => setFear(+e.target.value)} /></label><label>{t('Stress di chi la usa')}<input type="number" min={0} value={stress} onChange={(e) => setStress(+e.target.value)} /></label></div>
@@ -36,11 +37,15 @@ export function AdversaryFeatureDialog({ inst, feature, onClose }: { inst: Adver
     {problem && <p role="alert">{problem}</p>}
     <button className="primary" disabled={!!locked || !confirmed || (evolving && inst.evolutionUsed)} onClick={() => {
       const state = useStore.getState()
+      if (inline) {
+        const changed = rollCommandProblem(rollCommandStamp())
+        if (changed) return setProblem(changed)
+      }
       if (JSON.stringify({ combat: state.combat, fear: state.fear }) !== signature) return setProblem(t('Scontro o Paura cambiati: chiudi e riapri prima di pagare.'))
       const template = templates.find((a) => a.id === templateId)
       if (evolving && templateId && !template) return setProblem(t('Nuova scheda non più disponibile.'))
       const result = commitAdversaryAction(inst.id, { mode: feature.kind === 'Action' ? 'action' : feature.kind === 'Passive' ? 'passive' : 'reaction', fear, stress, featureName: feature.name, overrideReason, confirmed, poolId: poolId || undefined, poolCost, evolution: evolving ? { healHp, clearStress, template, attack } : undefined })
-      if (result.problem) setProblem(result.problem); else onClose()
+      if (result.problem) setProblem(result.problem); else (onCommitted ?? onClose)()
     }}>{t('Paga tutti i costi e registra')}</button>
-  </Modal>
+  </ResolutionSurface>
 }

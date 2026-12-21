@@ -18,7 +18,7 @@ export const sessionSlice = (set: StoreSet, get: StoreGet): Pick<State, 'markBac
     set((s) => {
       const lastRoll = roll ? { ...roll, ts: Date.now() } : null
       // la richiesta di tiro sullo schermo giocatori si chiude quando arriva il tiro atteso
-      const request = roll ? afterRoll(s.playerScreen.rollRequest, roll.who, s.pcs.map((p) => p.name)) : s.playerScreen.rollRequest
+      const request = roll ? afterRoll(s.playerScreen.rollRequest, roll.who, pcsInPlay(s.pcs, s.campaign).filter((pc) => !pc.dead).map((pc) => pc.name)) : s.playerScreen.rollRequest
       return request === s.playerScreen.rollRequest ? { lastRoll } : { lastRoll, playerScreen: { ...s.playerScreen, rollRequest: request } }
     }),
 

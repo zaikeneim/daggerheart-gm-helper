@@ -1,12 +1,12 @@
 import { changeChase, createChase, type ChaseAction, type ChaseDraft } from '../rules/chase.ts'
-import { readPersistedRaw } from './layeredStorage.ts'
+import { readPersistedFields } from './layeredStorage.ts'
 import { PERSIST_KEY, uid, useStore } from './useStore.ts'
 
 function currentProblem(): string | null {
   const s = useStore.getState()
   try {
-    const saved = JSON.parse(readPersistedRaw(PERSIST_KEY)).state
-    if (saved === undefined) {
+    const saved = readPersistedFields(PERSIST_KEY, ['activeCampaignId', 'countdowns'])
+    if (saved === null) {
       const owned = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).some((key) => key === PERSIST_KEY || key?.startsWith(`${PERSIST_KEY}:`))
       if (!owned && s.countdowns.length === 0) return null
       return 'Salvataggio dei conti incompleto: nessun dato esistente viene sovrascritto.'

@@ -3,10 +3,11 @@ import { type AdventureBestiary, type AttachPlan, publicSceneTitle } from '../..
 import { sceneResources } from '../../rules/sceneResources.ts'
 import { loadAdventure } from '../../storage/adventureStore.ts'
 import { PERSIST_KEY, useStore } from '../../store/useStore.ts'
-import { readPersistedRaw } from '../../store/layeredStorage.ts'
+import { readPersistedFields } from '../../store/layeredStorage.ts'
 import { type PregenMode, pregenToPc } from '../../rules/pregen.ts'
 import type { Adventure, AdventurePregen, AdventureScene } from '../../types.ts'
 import { confirmDialog, notify } from '../ui/dialogStore.ts'
+import { t } from '../../i18n/i18n.ts'
 
 /** Documento dell'avventura dall'archivio locale: undefined mentre carica, null se manca */
 export function useAdventureDoc(id: string | null | undefined): Adventure | null | undefined {
@@ -58,10 +59,11 @@ export function useSceneActions(scene: AdventureScene, saved?: AdventureBestiary
       const before = useStore.getState()
       const stamp = (state: Pick<typeof before, 'activeCampaignId' | 'campaign' | 'pcs' | 'combat' | 'adversaries' | 'environments'>) => JSON.stringify([state.activeCampaignId, state.campaign.adventures, state.pcs, state.combat, state.adversaries, state.environments])
       const signature = stamp(before)
-      if (combat && !(await confirmDialog({ title: `C’è già uno scontro in corso (${combat.name}). Sostituirlo?`, confirmLabel: 'Sostituisci', danger: true }))) return
+      const savedBefore = () => { const saved = readPersistedFields(PERSIST_KEY, ['activeCampaignId', 'campaign', 'pcs', 'combat', 'adversaries', 'environments']); if (!saved) throw new Error('nessun salvataggio'); return saved as unknown as typeof before }
+      if (combat && !(await confirmDialog({ title: t('C’è già uno scontro in corso ({name}). Sostituirlo?', { name: combat.name }), confirmLabel: t('Sostituisci'), danger: true }))) return
       try {
-        if (signature !== stamp(useStore.getState()) || signature !== stamp(JSON.parse(readPersistedRaw(PERSIST_KEY)).state)) return void notify('Preparazione o scontro modificati: ricarica e riapri la scena prima di iniziare.', { kind: 'warning' })
-      } catch { return void notify('Impossibile verificare la preparazione salvata. Nessuno scontro sostituito.', { kind: 'warning' }) }
+        if (signature !== stamp(useStore.getState()) || signature !== stamp(savedBefore())) return void notify(t('Preparazione o scontro modificati: ricarica e riapri la scena prima di iniziare.'), { kind: 'warning' })
+      } catch { return void notify(t('Impossibile verificare la preparazione salvata. Nessuno scontro sostituito.'), { kind: 'warning' }) }
       startCombat(
         title,
         adversaries.map((template) => ({ template, count: countOf(template.id, template.type) })),
@@ -88,7 +90,7 @@ export function addPregensToParty(pregens: AdventurePregen[], mode: PregenMode, 
     ids.push(id)
     const { id: _ignored, ...rest } = pc
     store.updatePc(id, rest)
-    const parts = [fromManual.length && `${fromManual.length} dal manuale`, fromDocument.length && `${fromDocument.length} dal documento`].filter(Boolean)
+    const parts = [fromManual.length && t('{fromManualCount} dal manuale', { fromManualCount: fromManual.length }), fromDocument.length && t('{fromDocumentCount} dal documento', { fromDocumentCount: fromDocument.length })].filter(Boolean)
     return `${pc.name}${parts.length ? ` (${parts.join(', ')})` : ''}`
   })
   onAdded?.(ids)

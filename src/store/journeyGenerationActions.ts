@@ -10,6 +10,7 @@ import { hopeMax } from './core.ts'
 import { rollCommandProblem } from './rollCommandGuard.ts'
 import { withRestUndo } from './undo.ts'
 import { LOG_LIMIT, uid, useStore } from './useStore.ts'
+import { t } from '../i18n/i18n.ts'
 
 export interface JourneyGenerationSave { confirmed: boolean; name: string; optionalRewardIds: string[] }
 
@@ -22,17 +23,17 @@ function receiptOf(kind: JourneyGenerationKind, doom2: boolean, source: string):
 
 function currentTables(): { tables?: JourneyTables; source: string; problem?: string } {
   const campaign = useStore.getState().campaign
-  if (!journeyEncountersAvailable(campaign)) return { source: '', problem: 'La generazione richiede il modello Cammino verso l’Orizzonte.' }
+  if (!journeyEncountersAvailable(campaign)) return { source: '', problem: t('La generazione richiede il modello Cammino verso l’Orizzonte.') }
   const source = campaign.frame?.sections?.mechanics ?? ''
   const parsed = parseJourneyTables(source)
-  return parsed.tables ? { tables: parsed.tables, source } : { source, problem: parsed.problem ?? 'Tabelle del Cammino non disponibili.' }
+  return parsed.tables ? { tables: parsed.tables, source } : { source, problem: parsed.problem ?? t('Tabelle del Cammino non disponibili.') }
 }
 
 /** Nessun dado: la bozza registra solo l’ordine dei tiri e la Rovina 2 attiva in questo momento. */
 export function prepareJourneyGenerationCommand(expected: string, kind: JourneyGenerationKind): { draft?: JourneyGenerationDraft; receipt?: string; problem?: string } {
   const stale = rollCommandProblem(expected)
   if (stale) return { problem: stale }
-  if (kind !== 'region' && kind !== 'sanctuary') return { problem: 'Tipo di generazione non valido.' }
+  if (kind !== 'region' && kind !== 'sanctuary') return { problem: t('Tipo di generazione non valido.') }
   const { tables, source, problem } = currentTables()
   if (!tables) return { problem }
   const doom2 = kind === 'region' && doomActive(useStore.getState().campaign.trackers ?? [], 'doom-2')
@@ -48,15 +49,15 @@ export function stepJourneyGenerationCommand(expected: string, draft: JourneyGen
   return stepJourneyGeneration(draft, tables, request, rng)
 }
 
-const REWARD_NOTE = { 'fear-per-pc': '+1 Paura al GM per ogni PG', 'hope-per-pc': '+1 Speranza a ogni PG' } as const
+const REWARD_NOTE = { 'fear-per-pc': t('+1 Paura al GM per ogni PG'), 'hope-per-pc': t('+1 Speranza a ogni PG') } as const
 
 function locationMarkdown(draft: JourneyGenerationDraft, applied: string[]): string {
   const lines = draft.results.map((row) => {
-    const reward = row.optionalReward ? ` _Premio facoltativo quando l’incontro avviene: ${REWARD_NOTE[row.optionalReward]}${applied.includes(row.id) ? ' (già applicato al salvataggio)' : ''}._` : ''
-    return `- **${JOURNEY_GENERATION_LABELS[row.table]}** (${row.value === 100 ? '00' : row.value}${row.parentId ? ', risultato aggiuntivo' : ''}): ${row.text}${reward}`
+    const reward = row.optionalReward ? t(' _Premio facoltativo quando l’incontro avviene: {REWARD_NOTE}{part}._', { REWARD_NOTE: REWARD_NOTE[row.optionalReward], part: applied.includes(row.id) ? t(' (già applicato al salvataggio)') : '' }) : ''
+    return `- **${JOURNEY_GENERATION_LABELS[row.table]}** (${row.value === 100 ? '00' : row.value}${row.parentId ? t(', risultato aggiuntivo') : ''}): ${row.text}${reward}`
   })
-  const status = draft.kind !== 'region' ? [] : draft.overrun ? ['', 'Regione completamente invasa dalla piaga d’ombra: attraversamento quasi impossibile, conseguenze stabilite dal GM.'] : draft.corrupted ? ['', 'Regione piagata dall’ombra: l’habitat ottenuto è corrotto.'] : []
-  return [draft.kind === 'region' ? '## Regione generata' : '## Santuario generato', '', ...lines, ...status].join('\n')
+  const status = draft.kind !== 'region' ? [] : draft.overrun ? ['', t('Regione completamente invasa dalla piaga d’ombra: attraversamento quasi impossibile, conseguenze stabilite dal GM.')] : draft.corrupted ? ['', t('Regione piagata dall’ombra: l’habitat ottenuto è corrotto.')] : []
+  return [draft.kind === 'region' ? t('## Regione generata') : t('## Santuario generato'), '', ...lines, ...status].join('\n')
 }
 
 /** Salva il luogo e i soli premi facoltativi scelti, in un unico passo annullabile. */
@@ -64,33 +65,33 @@ export function applyJourneyGenerationCommand(expected: string, receipt: string,
   const stale = rollCommandProblem(expected)
   if (stale) return stale
   const { tables, source, problem } = currentTables()
-  if (!tables) return problem ?? 'Tabelle del Cammino non disponibili.'
+  if (!tables) return problem ?? t('Tabelle del Cammino non disponibili.')
   const invalid = journeyGenerationProblem(draft, tables)
   if (invalid) return invalid
-  if (receipt !== receiptOf(draft.kind, draft.doom2, source)) return 'Tabelle importate o Rovina cambiate dopo la preparazione: riavvia la generazione.'
-  if (draft.pending.length) return 'Risolvi prima tutti i tiri in coda.'
-  if (!save || save.confirmed !== true) return 'Conferma la bozza e i premi scelti prima di salvarla.'
+  if (receipt !== receiptOf(draft.kind, draft.doom2, source)) return t('Tabelle importate o Rovina cambiate dopo la preparazione: riavvia la generazione.')
+  if (draft.pending.length) return t('Risolvi prima tutti i tiri in coda.')
+  if (!save || save.confirmed !== true) return t('Conferma la bozza e i premi scelti prima di salvarla.')
   const name = typeof save.name === 'string' ? save.name.replace(/\s+/g, ' ').trim() : ''
-  if (!name || name.length > 160) return 'Scrivi un nome per il luogo, al massimo 160 caratteri.'
+  if (!name || name.length > 160) return t('Scrivi un nome per il luogo, al massimo 160 caratteri.')
   const ids = Array.isArray(save.optionalRewardIds) ? save.optionalRewardIds : []
-  if (new Set(ids).size !== ids.length || ids.some((id) => !draft.results.some((row) => row.id === id && row.optionalReward))) return 'Premi facoltativi non validi per questa bozza.'
+  if (new Set(ids).size !== ids.length || ids.some((id) => !draft.results.some((row) => row.id === id && row.optionalReward))) return t('Premi facoltativi non validi per questa bozza.')
   const state = useStore.getState()
   const group = pcsInPlay(state.pcs, state.campaign).filter((pc) => !pc.dead)
   const rewards = draft.results.filter((row) => ids.includes(row.id))
-  if (rewards.length && !group.length) return 'Nessun PG presente per i premi facoltativi.'
+  if (rewards.length && !group.length) return t('Nessun PG presente per i premi facoltativi.')
   const fearGain = rewards.filter((row) => row.optionalReward === 'fear-per-pc').length * group.length
   const hopeGain = rewards.filter((row) => row.optionalReward === 'hope-per-pc').length
   const location: CampaignLocation = { id: uid('loc'), name, markdown: locationMarkdown(draft, ids), notes: '', createdAt: Date.now() }
   const pcs = hopeGain ? state.pcs.map((pc) => group.some((g) => g.id === pc.id) ? { ...pc, hope: Math.min(hopeMax(pc), pc.hope + hopeGain) } : pc) : state.pcs
   const fear = Math.min(12, state.fear + fearGain)
-  const parts = [`${draft.kind === 'region' ? 'Regione' : 'Santuario'} «${name}» salvato nei Luoghi`]
-  if (fearGain) parts.push(`il GM ottiene ${fear - state.fear} Paura`)
-  if (hopeGain) parts.push(`ogni PG presente ottiene ${hopeGain} Speranza (entro il massimo)`)
+  const parts = [t('{kind} «{name}» salvato nei Luoghi', { kind: draft.kind === 'region' ? t('Regione') : t('Santuario'), name })]
+  if (fearGain) parts.push(t('il GM ottiene {fear} Paura', { fear: fear - state.fear }))
+  if (hopeGain) parts.push(t('ogni PG presente ottiene {hopeGain} Speranza (entro il massimo)', { hopeGain }))
   withRestUndo(() => useStore.setState({
     campaign: { ...state.campaign, locations: [...(state.campaign.locations ?? []), location] },
     ...(pcs !== state.pcs ? { pcs } : {}),
     ...(fear !== state.fear ? { fear } : {}),
     log: [{ id: uid('log'), ts: Date.now(), kind: 'note' as const, text: `${parts.join('; ')}.` }, ...state.log].slice(0, LOG_LIMIT),
-  }), useStore, ['locations'], 'Generazione del Cammino')
+  }), useStore, ['locations'], t('Generazione del Cammino'))
   return null
 }

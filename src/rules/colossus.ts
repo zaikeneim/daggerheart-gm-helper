@@ -1,6 +1,6 @@
 import type { CampaignTracker } from '../types.ts'
 import { rollDie, type Rng } from './dice.ts'
-import { t } from '../i18n/i18n.ts'
+import { sameText, t } from '../i18n/i18n.ts'
 
 /**
  * «Il Colosso delle Terre Aride», il Risveglio di Kudamat (Manuale Base, cap. 5, p. 335 stampata): durante la caccia i
@@ -25,8 +25,8 @@ export const emptyColossus = (): ColossusState => ({ phase: 'interlude', felled:
 
 export function colossusTrackers(trackers: CampaignTracker[]): { power?: CampaignTracker; accumulation?: CampaignTracker } {
   return {
-    power: trackers.find((t) => t.name === POWER_TRACKER && !t.perPc),
-    accumulation: trackers.find((t) => t.name === ACCUMULATION_TRACKER && !t.perPc),
+    power: trackers.find((t) => sameText(t.name, POWER_TRACKER) && !t.perPc),
+    accumulation: trackers.find((t) => sameText(t.name, ACCUMULATION_TRACKER) && !t.perPc),
   }
 }
 

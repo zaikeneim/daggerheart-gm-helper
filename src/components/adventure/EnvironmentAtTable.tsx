@@ -2,6 +2,7 @@ import { lazy, Suspense, useState } from 'react'
 import { useStore } from '../../store/useStore.ts'
 import type { AdventureScene, EnvironmentTemplate, Feature } from '../../types.ts'
 import { t } from '../../i18n/i18n.ts'
+import { beginTableAction, useTableUi } from '../../features/table/actions/tableUi.ts'
 
 const EnvironmentActionDialog = lazy(() => import('./EnvironmentActionDialog.tsx').then((m) => ({ default: m.EnvironmentActionDialog })))
 
@@ -10,6 +11,7 @@ const ENV_TYPE_LABEL = { Exploration: t('Esplorazione'), Social: t('Contesto soc
 
 /** Scheda operativa per un ambiente, anche fuori dal combattimento. */
 export function EnvironmentAtTable({ scene, environment: provided, embedded = false }: { scene?: AdventureScene; environment?: EnvironmentTemplate; embedded?: boolean }) {
+  const layout = useTableUi((state) => state.layout)
   const environments = useStore((s) => s.environments)
   const environmentId = scene?.encounter?.environmentId ?? scene?.environmentId
   const environment = provided ?? environments.find((entry) => entry.id === environmentId)
@@ -18,7 +20,9 @@ export function EnvironmentAtTable({ scene, environment: provided, embedded = fa
   if (!environment) return null
 
   const activateFeature = (feature: Feature) => {
-    setSelected(environment.features.indexOf(feature))
+    const featureIndex = environment.features.indexOf(feature)
+    if (layout === 'compact') beginTableAction({ kind: 'environment-action', environmentId: environment.id, featureIndex })
+    else setSelected(featureIndex)
   }
 
   return (

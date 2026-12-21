@@ -18,6 +18,9 @@ export default defineConfig({
   workers: 2,
   reporter: [['list']],
   use: {
+    // I casi storici verificano il percorso conservato durante la migrazione.
+    // La nuova plancia ha scenari end-to-end separati in playwright.live.config.ts.
+    storageState: { cookies: [], origins: [{ origin: `http://localhost:${PORT}`, localStorage: [{ name: 'cuore-della-tavola:table-layout', value: 'cards' }] }] },
     baseURL: `http://localhost:${PORT}`,
     channel: browserChannel,
     locale: 'it-IT',

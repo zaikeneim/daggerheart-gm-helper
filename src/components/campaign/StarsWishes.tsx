@@ -7,11 +7,12 @@ import type { CampaignHistoryEntry, PC } from '../../types.ts'
 import { usePcsInPlay } from '../usePcsInPlay.ts'
 import { Modal } from '../common.tsx'
 import { Icon } from '../ui/Icon.tsx'
+import { t } from '../../i18n/i18n.ts'
 
 interface Row { key: string; from: string; fromPcId?: string; star: string; toPcId: string; wish: string }
 
 const playerName = (pc: PC) => pc.player.trim() || pc.name
-const authorLabel = (from: string) => from.trim() || 'Anonimo'
+const authorLabel = (from: string) => from.trim() || t('Anonimo')
 
 function initialRows(pcs: PC[], feedback: SessionFeedback | undefined): Row[] {
   const stars = feedback?.stars ?? [], wishes = (feedback?.wishes ?? []).filter((w) => w.status === 'open')
@@ -45,42 +46,42 @@ export function StarsWishesDialog({ session, onClose, onSaved }: { session: numb
   const [extra, setExtra] = useState('')
   const [problem, setProblem] = useState('')
   const patch = (key: string, value: Partial<Row>) => setRows((current) => current.map((r) => r.key === key ? { ...r, ...value } : r))
-  const nameOf = (id: string) => allPcs.find((p) => p.id === id)?.name ?? 'personaggio non più presente'
+  const nameOf = (id: string) => allPcs.find((p) => p.id === id)?.name ?? t('personaggio non più presente')
 
   function save() {
     const stars: FeedbackDraft[] = rows.map((r) => ({ from: r.from, ...(r.fromPcId ? { fromPcId: r.fromPcId } : {}), ...(r.toPcId ? { toPcId: r.toPcId } : {}), text: r.star }))
     const wishes: FeedbackDraft[] = rows.map((r) => ({ from: r.from, ...(r.fromPcId ? { fromPcId: r.fromPcId } : {}), text: r.wish }))
     const result = saveSessionFeedback(expected, session, stars, wishes)
-    if (!result.entryId) return setProblem(result.problem ?? 'Stelle e desideri non salvati.')
+    if (!result.entryId) return setProblem(result.problem ?? t('Stelle e desideri non salvati.'))
     onSaved?.(result.entryId)
     onClose()
   }
 
-  return <Modal title={`Stelle e desideri · sessione ${session}`} onClose={onClose} wide dirty={rows.some((r) => r.star.trim() || r.wish.trim())}>
+  return <Modal title={t('Stelle e desideri · sessione {session}', { session })} onClose={onClose} wide dirty={rows.some((r) => r.star.trim() || r.wish.trim())}>
     <div className="stack">
       <div className="callout stack tight">
-        <p>A fine sessione partecipano tutti, GM compreso. Prima un giro di <b>stelle</b>: un momento, una scena o il contributo di un altro giocatore che vi è piaciuto. Poi un giro di <b>desideri</b>: qualcosa che vorreste vedere nelle prossime sessioni.</p>
-        <small>Si ascolta e si annota, senza ribattere né giustificarsi. I desideri restano nell’elenco della preparazione finché il GM non li esaudisce o li lascia cadere. Chi preferisce può restare anonimo.</small>
+        <p>{t('A fine sessione partecipano tutti, GM compreso. Prima un giro di')}{' '}<b>{t('stelle')}</b>{t(': un momento, una scena o il contributo di un altro giocatore che vi è piaciuto. Poi un giro di')}{' '}<b>{t('desideri')}</b>{t(': qualcosa che vorreste vedere nelle prossime sessioni.')}</p>
+        <small>{t('Si ascolta e si annota, senza ribattere né giustificarsi. I desideri restano nell’elenco della preparazione finché il GM non li esaudisce o li lascia cadere. Chi preferisce può restare anonimo.')}</small>
       </div>
-      <fieldset className="stack tight"><legend>1 · Stelle</legend>
+      <fieldset className="stack tight"><legend>{t('1 · Stelle')}</legend>
         {rows.map((r) => <div className="row tight" key={r.key} style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
-          <label className="field" style={{ flex: '1 1 18rem' }}><span>Stella di {authorLabel(r.from)}</span><input aria-label={`Stella di ${authorLabel(r.from)}`} value={r.star} maxLength={600} onChange={(e) => patch(r.key, { star: e.target.value })} /></label>
-          <label className="field"><span>Dedicata a</span><select aria-label={`Stella di ${authorLabel(r.from)} dedicata a`} value={r.toPcId} onChange={(e) => patch(r.key, { toPcId: e.target.value })}>
-            <option value="">La sessione in generale</option>
+          <label className="field" style={{ flex: '1 1 18rem' }}><span>{t('Stella di {authorLabel}', { authorLabel: authorLabel(r.from) })}</span><input aria-label={t('Stella di {authorLabel}', { authorLabel: authorLabel(r.from) })} value={r.star} maxLength={600} onChange={(e) => patch(r.key, { star: e.target.value })} /></label>
+          <label className="field"><span>{t('Dedicata a')}</span><select aria-label={t('Stella di {authorLabel} dedicata a', { authorLabel: authorLabel(r.from) })} value={r.toPcId} onChange={(e) => patch(r.key, { toPcId: e.target.value })}>
+            <option value="">{t('La sessione in generale')}</option>
             {pcs.filter((p) => p.id !== r.fromPcId).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             {r.toPcId && !pcs.some((p) => p.id === r.toPcId) && <option value={r.toPcId}>{nameOf(r.toPcId)}</option>}
           </select></label>
         </div>)}
       </fieldset>
-      <fieldset className="stack tight"><legend>2 · Desideri</legend>
-        {rows.map((r) => <label className="field" key={r.key}><span>Desiderio di {authorLabel(r.from)}</span><input aria-label={`Desiderio di ${authorLabel(r.from)}`} value={r.wish} maxLength={600} onChange={(e) => patch(r.key, { wish: e.target.value })} /></label>)}
+      <fieldset className="stack tight"><legend>{t('2 · Desideri')}</legend>
+        {rows.map((r) => <label className="field" key={r.key}><span>{t('Desiderio di {authorLabel}', { authorLabel: authorLabel(r.from) })}</span><input aria-label={t('Desiderio di {authorLabel}', { authorLabel: authorLabel(r.from) })} value={r.wish} maxLength={600} onChange={(e) => patch(r.key, { wish: e.target.value })} /></label>)}
       </fieldset>
       <div className="row tight" style={{ alignItems: 'flex-end' }}>
-        <label className="field"><span>Altro partecipante (vuoto = anonimo)</span><input aria-label="Altro partecipante" value={extra} maxLength={80} onChange={(e) => setExtra(e.target.value)} /></label>
-        <button type="button" className="small" onClick={() => { setRows([...rows, { key: `new:${crypto.randomUUID()}`, from: extra.trim(), star: '', toPcId: '', wish: '' }]); setExtra('') }}>+ Aggiungi partecipante</button>
+        <label className="field"><span>{t('Altro partecipante (vuoto = anonimo)')}</span><input aria-label={t('Altro partecipante')} value={extra} maxLength={80} onChange={(e) => setExtra(e.target.value)} /></label>
+        <button type="button" className="small" onClick={() => { setRows([...rows, { key: `new:${crypto.randomUUID()}`, from: extra.trim(), star: '', toPcId: '', wish: '' }]); setExtra('') }}>{t('+ Aggiungi partecipante')}</button>
       </div>
       {problem && <p role="alert">{problem}</p>}
-      <div className="row"><button className="primary" onClick={save}>Salva stelle e desideri</button><button onClick={onClose}>Annulla</button></div>
+      <div className="row"><button className="primary" onClick={save}>{t('Salva stelle e desideri')}</button><button onClick={onClose}>{t('Annulla')}</button></div>
     </div>
   </Modal>
 }
@@ -90,11 +91,11 @@ export function EntryStarsWishes({ entry }: { entry: CampaignHistoryEntry }) {
   const pcs = useStore((s) => s.pcs)
   const feedback = sessionFeedback(entry)
   if (!feedback) return null
-  const to = (id?: string) => id ? ` → ${pcs.find((p) => p.id === id)?.name ?? 'personaggio non più presente'}` : ''
-  return <div className="stack tight" aria-label={`Stelle e desideri della sessione ${entry.session}`}>
-    <b><Icon name="star" /> Stelle e desideri</b>
-    {feedback.stars.length > 0 && <ul style={{ margin: 0 }}>{feedback.stars.map((s) => <li key={s.id}><Icon name="star" label="Stella" /> <b>{authorLabel(s.from)}</b>{to(s.toPcId)}: {s.text}</li>)}</ul>}
-    {feedback.wishes.length > 0 && <ul style={{ margin: 0 }}>{feedback.wishes.map((w) => <li key={w.id}><Icon name="narrative-objectives" label="Desiderio" /> <b>{authorLabel(w.from)}</b>: {w.text} <span className="tag">{WISH_STATUS_LABEL[w.status]}{w.resolvedSession ? ` · sessione ${w.resolvedSession}` : ''}</span></li>)}</ul>}
+  const to = (id?: string) => id ? ` → ${pcs.find((p) => p.id === id)?.name ?? t('personaggio non più presente')}` : ''
+  return <div className="stack tight" aria-label={t('Stelle e desideri della sessione {session}', { session: entry.session })}>
+    <b><Icon name="star" />{' '}{t('Stelle e desideri')}</b>
+    {feedback.stars.length > 0 && <ul style={{ margin: 0 }}>{feedback.stars.map((s) => <li key={s.id}><Icon name="star" label={t('Stella')} /> <b>{authorLabel(s.from)}</b>{to(s.toPcId)}: {s.text}</li>)}</ul>}
+    {feedback.wishes.length > 0 && <ul style={{ margin: 0 }}>{feedback.wishes.map((w) => <li key={w.id}><Icon name="narrative-objectives" label={t('Desiderio')} /> <b>{authorLabel(w.from)}</b>: {w.text} <span className="tag">{WISH_STATUS_LABEL[w.status]}{w.resolvedSession ? t(' · sessione {resolvedSession}', { resolvedSession: w.resolvedSession }) : ''}</span></li>)}</ul>}
   </div>
 }
 
@@ -107,24 +108,24 @@ export function OpenWishesPanel() {
   const recorded = history.some((h) => h.session === session && !!sessionFeedback(h))
   const [dialog, setDialog] = useState(false)
   const set = (entryId: string, wishId: string, status: WishStatus) => setProblem(changeWishStatus(historyCommandStamp(), entryId, wishId, status) ?? '')
-  return <section className="panel stack" aria-label="Stelle e desideri">
+  return <section className="panel stack" aria-label={t('Stelle e desideri')}>
     <div className="row between">
-      <div className="stack tight"><h3 style={{ margin: 0 }}>Stelle e desideri</h3><small className="muted">Il giro di fine sessione. I desideri aperti sono la lista da rileggere quando prepari.</small></div>
-      <button className={recorded ? 'small' : 'primary'} onClick={() => setDialog(true)}>{recorded ? 'Modifica' : 'Raccogli'} stelle e desideri · sessione {session}…</button>
+      <div className="stack tight"><h3 style={{ margin: 0 }}>{t('Stelle e desideri')}</h3><small className="muted">{t('Il giro di fine sessione. I desideri aperti sono la lista da rileggere quando prepari.')}</small></div>
+      <button className={recorded ? 'small' : 'primary'} onClick={() => setDialog(true)}>{recorded ? t('Modifica') : t('Raccogli')}{' '}{t('stelle e desideri · sessione {session}', { session })}…</button>
     </div>
-    {open.length === 0 ? <small className="muted">Nessun desiderio aperto.</small> : <ul aria-label="Desideri aperti" style={{ margin: 0 }}>
+    {open.length === 0 ? <small className="muted">{t('Nessun desiderio aperto.')}</small> : <ul aria-label={t('Desideri aperti')} style={{ margin: 0 }}>
       {open.map(({ entryId, session: from, wish }) => <li key={wish.id} className="row between" style={{ gap: '0.5rem' }}>
         <span><span className="tag">S{from}</span> <b>{authorLabel(wish.from)}</b>: {wish.text}</span>
         <span className="row tight">
-          <button className="small" onClick={() => set(entryId, wish.id, 'granted')}>Esaudito</button>
-          <button className="small ghost" onClick={() => set(entryId, wish.id, 'dropped')}>Lascia cadere</button>
+          <button className="small" onClick={() => set(entryId, wish.id, 'granted')}>{t('Esaudito')}</button>
+          <button className="small ghost" onClick={() => set(entryId, wish.id, 'dropped')}>{t('Lascia cadere')}</button>
         </span>
       </li>)}
     </ul>}
-    {closed.length > 0 && <details><summary>Desideri chiusi · {closed.length}</summary><ul style={{ margin: 0 }}>
+    {closed.length > 0 && <details><summary>{t('Desideri chiusi · {closedCount}', { closedCount: closed.length })}</summary><ul style={{ margin: 0 }}>
       {closed.map(({ entryId, session: from, wish }) => <li key={wish.id} className="row between" style={{ gap: '0.5rem' }}>
-        <span><span className="tag">S{from}</span> {wish.text} <small className="muted">· {WISH_STATUS_LABEL[wish.status]}{wish.resolvedSession ? ` nella sessione ${wish.resolvedSession}` : ''}</small></span>
-        <button className="small ghost" onClick={() => set(entryId, wish.id, 'open')}>Riapri</button>
+        <span><span className="tag">S{from}</span> {wish.text} <small className="muted">· {WISH_STATUS_LABEL[wish.status]}{wish.resolvedSession ? t(' nella sessione {resolvedSession}', { resolvedSession: wish.resolvedSession }) : ''}</small></span>
+        <button className="small ghost" onClick={() => set(entryId, wish.id, 'open')}>{t('Riapri')}</button>
       </li>)}
     </ul></details>}
     {problem && <p role="alert">{problem}</p>}

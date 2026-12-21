@@ -14,10 +14,11 @@ import { AdventureLibrary } from './AdventureLibrary.tsx'
 import { AdventureReader } from './AdventureReader.tsx'
 import { AdventureUpdate } from './AdventureUpdate.tsx'
 import { Icon } from '../ui/Icon.tsx'
+import { t } from '../../i18n/i18n.ts'
 
 const NO_ADVENTURES: CampaignAdventure[] = []
 
-const STATUS_LABEL: Record<CampaignAdventure['status'], string> = { active: 'In corso', planned: 'Da giocare', done: 'Conclusa' }
+const STATUS_LABEL: Record<CampaignAdventure['status'], string> = { active: t('In corso'), planned: t('Da giocare'), done: t('Conclusa') }
 
 type Loaded = { id: string; adventure: Adventure | null } | null
 type Dialog = 'import' | 'library' | 'update' | null
@@ -67,7 +68,7 @@ export function AdventurePanel() {
   /** Salva il documento corretto e ne aggiorna la copia in campagna e nell'archivio */
   function persist(next: Adventure, link: CampaignAdventure) {
     setLoaded({ id: next.id, adventure: next })
-    saveAdventure(next).catch((e: unknown) => notify(`Modifica non salvata: ${e instanceof Error ? e.message : String(e)}`, { kind: 'error' }))
+    saveAdventure(next).catch((e: unknown) => notify(t('Modifica non salvata: {e}', { e: e instanceof Error ? e.message : String(e) }), { kind: 'error' }))
     if (next.title !== link.title || next.shareable !== link.shareable) updateCampaignAdventure(next.id, { title: next.title, shareable: next.shareable })
     useStore.getState().upsertLibraryAdventure(libraryEntryOf(next))
   }
@@ -89,9 +90,9 @@ export function AdventurePanel() {
 
   async function remove(link: CampaignAdventure) {
     const ok = await confirmDialog({
-      title: `Togliere «${link.title}» dalla campagna?`,
-      message: 'Avanzamento e appunti delle scene in questa campagna andranno persi. Il documento resta nell’archivio del browser: lo puoi riaggiungere da «Dall’archivio…».',
-      confirmLabel: 'Togli dalla campagna',
+      title: t('Togliere «{title}» dalla campagna?', { title: link.title }),
+      message: t('Avanzamento e appunti delle scene in questa campagna andranno persi. Il documento resta nell’archivio del browser: lo puoi riaggiungere da «Dall’archivio…».'),
+      confirmLabel: t('Togli dalla campagna'),
       danger: true,
     })
     if (!ok) return
@@ -99,10 +100,10 @@ export function AdventurePanel() {
     const removeTemplates =
       templates > 0 &&
       (await confirmDialog({
-        title: `Togliere anche ${templates} schede dal bestiario?`,
-        message: 'Sono gli avversari e gli ambienti importati con l’avventura. Scegli «Tieni le schede» se ti servono ancora.',
-        confirmLabel: 'Togli le schede',
-        cancelLabel: 'Tieni le schede',
+        title: t('Togliere anche {templates} schede dal bestiario?', { templates }),
+        message: t('Sono gli avversari e gli ambienti importati con l’avventura. Scegli «Tieni le schede» se ti servono ancora.'),
+        confirmLabel: t('Togli le schede'),
+        cancelLabel: t('Tieni le schede'),
       }))
     const store = useStore.getState()
     const stored = await loadAdventure(link.adventureId).catch(() => null)
@@ -113,7 +114,7 @@ export function AdventurePanel() {
     }
     removeCampaignAdventure(link.adventureId, { removeTemplates })
     if (openId === link.adventureId) open(null)
-    notify(`«${link.title}» tolta dalla campagna: resta nell’archivio.`, { kind: 'success' })
+    notify(t('«{title}» tolta dalla campagna: resta nell’archivio.', { title: link.title }), { kind: 'success' })
   }
 
   function exportMarkdown(adventure: Adventure) {
@@ -123,9 +124,9 @@ export function AdventurePanel() {
 
   const headerActions = (
     <span className="row tight">
-      {libraryCount > 0 && <button onClick={() => setDialog('library')}>Dall’archivio…</button>}
+      {libraryCount > 0 && <button onClick={() => setDialog('library')}>{t('Dall’archivio…')}</button>}
       <button className="primary" onClick={() => setDialog('import')}>
-        Importa avventura…
+        {t('Importa avventura…')}
       </button>
     </span>
   )
@@ -133,19 +134,19 @@ export function AdventurePanel() {
   return (
     <div className="stack">
       <div className="row between">
-        <h2>Avventure</h2>
+        <h2>{t('Avventure')}</h2>
         {headerActions}
       </div>
 
       {links.length === 0 ? (
         <Empty>
-          Nessuna avventura. Il modello di campagna dà tono e temi; un’avventura porta scene, PNG, luoghi e avversari pronti.
+          {t('Nessuna avventura. Il modello di campagna dà tono e temi; un’avventura porta scene, PNG, luoghi e avversari pronti.')}
           <br />
-          Importa un PDF, un documento Word (.docx) o Markdown (.md): l’app ne riconosce la struttura e ti fa controllare tutto prima di salvarlo.
+          {t('Importa un PDF, un documento Word (.docx) o Markdown (.md): l’app ne riconosce la struttura e ti fa controllare tutto prima di salvarlo.')}
           {libraryCount > 0 && (
             <>
               <br />
-              Quelle già importate in questo browser sono nell’archivio.
+              {t('Quelle già importate in questo browser sono nell’archivio.')}
             </>
           )}
           <div className="row tight" style={{ marginTop: '0.6rem', justifyContent: 'center' }}>
@@ -162,7 +163,7 @@ export function AdventurePanel() {
               <select
                 value={l.status}
                 onChange={(e) => updateCampaignAdventure(l.adventureId, { status: e.target.value as CampaignAdventure['status'] })}
-                aria-label={`Stato di ${l.title}`}
+                aria-label={t('Stato di {title}', { title: l.title })}
               >
                 {(Object.keys(STATUS_LABEL) as CampaignAdventure['status'][]).map((s) => (
                   <option key={s} value={s}>
@@ -171,9 +172,9 @@ export function AdventurePanel() {
                 ))}
               </select>
               <small className="muted">
-                {l.playedSceneIds.length} scene giocate{l.pcIds ? ` · ${l.pcIds.length} PG` : ''}
+                {t('{playedSceneIdsCount} scene giocate', { playedSceneIdsCount: l.playedSceneIds.length })}{l.pcIds ? t(' · {pcIdsCount} PG', { pcIdsCount: l.pcIds.length }) : ''}
               </small>
-              <button className="small ghost" onClick={() => void remove(l)} aria-label={`Togli ${l.title} dalla campagna`} title="Togli dalla campagna (resta nell’archivio)">
+              <button className="small ghost" onClick={() => void remove(l)} aria-label={t('Togli {title} dalla campagna', { title: l.title })} title={t('Togli dalla campagna (resta nell’archivio)')}>
                 <Icon name="close" />
               </button>
             </div>
@@ -181,43 +182,43 @@ export function AdventurePanel() {
         </div>
       )}
 
-      {openLink && doc === undefined && <small className="muted">Caricamento…</small>}
+      {openLink && doc === undefined && <small className="muted">{t('Caricamento…')}</small>}
       {openLink && doc === null && (
         <div className="callout fear">
-          Il documento di «{openLink.title}» non è nell’archivio di questo browser{error ? ` (${error})` : ''}. Reimporta il file o ripristina un backup completo.
+          {t('Il documento di «{title}» non è nell’archivio di questo browser', { title: openLink.title })}{error ? t(' ({error})', { error }) : ''}{t('. Reimporta il file o ripristina un backup completo.')}
         </div>
       )}
       {openLink && doc && (
         <>
-          <div className="row tight adventure-actions" role="toolbar" aria-label={`Azioni per ${doc.title}`}>
+          <div className="row tight adventure-actions" role="toolbar" aria-label={t('Azioni per {title}', { title: doc.title })}>
             {editing ? (
               <>
                 <button className="primary" onClick={() => open(openId)}>
-                  Fine modifiche
+                  {t('Fine modifiche')}
                 </button>
                 <button disabled={undo.length === 0} onClick={undoLast}>
-                  Annulla l’ultima modifica{undo.length ? ` (${undo.length})` : ''}
+                  {t('Annulla l’ultima modifica')}{undo.length ? t(' ({undoCount})', { undoCount: undo.length }) : ''}
                 </button>
               </>
             ) : (
               <>
-                <button onClick={() => setEditing(true)}>Modifica</button>
-                <button onClick={() => setDialog('update')}>Aggiorna da file…</button>
-                <button disabled={!doc.shareable} onClick={() => exportMarkdown(doc)} title={doc.shareable ? 'Scarica l’avventura in Markdown, rileggibile dall’import' : undefined}>
-                  Esporta (.md)
+                <button onClick={() => setEditing(true)}>{t('Modifica')}</button>
+                <button onClick={() => setDialog('update')}>{t('Aggiorna da file…')}</button>
+                <button disabled={!doc.shareable} onClick={() => exportMarkdown(doc)} title={doc.shareable ? t('Scarica l’avventura in Markdown, rileggibile dall’import') : undefined}>
+                  {t('Esporta (.md)')}
                 </button>
                 <button
                   onClick={() => downloadText(adventureFileName(doc.title, '-appunti'), sceneNotesToMarkdown(doc, openLink.sceneNotes, openLink.playedSceneIds, openLink.currentSceneId), MARKDOWN)}
-                  title="Avanzamento e appunti del GM in questa campagna"
+                  title={t('Avanzamento e appunti del GM in questa campagna')}
                 >
-                  Appunti (.md)
+                  {t('Appunti (.md)')}
                 </button>
               </>
             )}
           </div>
           {!doc.shareable && !editing && (
             <small className="muted">
-              Quest’avventura resta solo in questo browser (per esempio un PDF pubblicato da altri): non si esporta e non entra nel backup completo. Se è tua, cambialo in «Modifica».
+              {t('Quest’avventura resta solo in questo browser (per esempio un PDF pubblicato da altri): non si esporta e non entra nel backup completo. Se è tua, cambialo in «Modifica».')}
             </small>
           )}
           {!editing && <AdventureGroup link={openLink} />}

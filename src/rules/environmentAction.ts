@@ -101,7 +101,7 @@ export function resolveEnvironmentAction(state: EnvironmentActionState, request:
   if (effectLink !== undefined) {
     if (!record(effectLink) || !text(effectLink.pcId) || !validEffect(effectLink.effect)) return fail(t('Destinatario o effetto ambientale non valido.'))
     const target = state.pcs.find((entry) => entry.id === effectLink.pcId)
-    if (!target || target.effects !== undefined && !uniqueIds(target.effects)) return fail(t('Il destinatario dell’effetto non è più disponibile o ha effetti non validi.'))
+    if (!target || target.dead || target.effects !== undefined && !uniqueIds(target.effects)) return fail(t('Il destinatario dell’effetto non è più disponibile o ha effetti non validi.'))
     if (target.effects?.some((entry) => !entry || entry.id === effectLink.effect.id)) return fail(t('Identificativo dell’effetto già usato: conserva le fonti precedenti e scegli un nuovo effetto.'))
     effect = safeEffects([effectLink.effect])[0]
     notes.push(t('Effetto ambientale applicato a {name}.', { name: target.name }))

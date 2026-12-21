@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { PlayerScreenSettings } from '../types.ts'
 import { MAP_POINTER_MS, visibleMapPointer } from '../rules/mapPointer.ts'
+import { t } from '../i18n/i18n.ts'
 
 /** Una nuova identità monta un nuovo orologio (key del chiamante); nessuna scrittura nello store. */
 export function MapPointerMarker({ settings, mapKey }: { settings: PlayerScreenSettings; mapKey: string | null }) {
@@ -14,5 +15,5 @@ export function MapPointerMarker({ settings, mapKey }: { settings: PlayerScreenS
     return () => window.clearTimeout(timer)
   }, [expiresAt])
   const pointer = visibleMapPointer(settings, mapKey, now)
-  return pointer ? <span className="map-pointer" role="img" aria-label="Puntatore del GM" style={{ left: `${pointer.x}%`, top: `${pointer.y}%` }} /> : null
+  return pointer ? <span className="map-pointer" role="img" aria-label={t('Puntatore del GM')} style={{ left: `${pointer.x}%`, top: `${pointer.y}%` }} /> : null
 }

@@ -1,6 +1,7 @@
 import type { CampaignTracker, PC, Tier } from '../types.ts'
 import { tierOfLevel } from './constants.ts'
 import { rollDie, type Rng } from './dice.ts'
+import { formatNumber, t, tn } from '../i18n/i18n.ts'
 
 /**
  * Modello di campagna «La Scheda Madre» (Manuale Base, cap. 5, pp. 307–309 stampate): Ikonis con caselle di
@@ -19,39 +20,39 @@ export interface ScrapItem {
 
 export const SCRAP: Record<ScrapCategory, { name: string; die: number; items: ScrapItem[] }> = {
   fragments: {
-    name: 'Frammenti',
+    name: t('Frammenti'),
     die: 6,
     items: [
-      { id: 'gear', name: 'Ingranaggio', value: 1 },
-      { id: 'coil', name: 'Bobina', value: 2 },
-      { id: 'cable', name: 'Cavo', value: 3 },
-      { id: 'trigger', name: 'Innesco', value: 4 },
-      { id: 'lens', name: 'Lente', value: 5 },
-      { id: 'crystal', name: 'Cristallo', value: 6 },
+      { id: 'gear', name: t('Ingranaggio'), value: 1 },
+      { id: 'coil', name: t('Bobina'), value: 2 },
+      { id: 'cable', name: t('Cavo'), value: 3 },
+      { id: 'trigger', name: t('Innesco'), value: 4 },
+      { id: 'lens', name: t('Lente'), value: 5 },
+      { id: 'crystal', name: t('Cristallo'), value: 6 },
     ],
   },
   metals: {
-    name: 'Metalli',
+    name: t('Metalli'),
     die: 8,
     items: [
-      { id: 'aluminum', name: 'Alluminio', value: 1 },
-      { id: 'copper', name: 'Rame', value: 3 },
-      { id: 'cobalt', name: 'Cobalto', value: 5 },
-      { id: 'silver', name: 'Argento', value: 6 },
-      { id: 'platinum', name: 'Platino', value: 7 },
-      { id: 'gold', name: 'Oro', value: 8 },
+      { id: 'aluminum', name: t('Alluminio'), value: 1 },
+      { id: 'copper', name: t('Rame'), value: 3 },
+      { id: 'cobalt', name: t('Cobalto'), value: 5 },
+      { id: 'silver', name: t('Argento'), value: 6 },
+      { id: 'platinum', name: t('Platino'), value: 7 },
+      { id: 'gold', name: t('Oro'), value: 8 },
     ],
   },
   components: {
-    name: 'Componenti',
+    name: t('Componenti'),
     die: 10,
     items: [
-      { id: 'fuse', name: 'Fusibile', value: 1 },
-      { id: 'circuit', name: 'Circuito', value: 3 },
-      { id: 'disc', name: 'Disco', value: 6 },
-      { id: 'relay', name: 'Relè', value: 8 },
-      { id: 'capacitor', name: 'Condensatore', value: 9 },
-      { id: 'battery', name: 'Batteria', value: 10 },
+      { id: 'fuse', name: t('Fusibile'), value: 1 },
+      { id: 'circuit', name: t('Circuito'), value: 3 },
+      { id: 'disc', name: t('Disco'), value: 6 },
+      { id: 'relay', name: t('Relè'), value: 8 },
+      { id: 'capacitor', name: t('Condensatore'), value: 9 },
+      { id: 'battery', name: t('Batteria'), value: 10 },
     ],
   },
 }
@@ -74,8 +75,8 @@ export type ScrapCounts = Record<ScrapCategory, number>
 export type ResidueShare = 'some' | 'mostly' | 'only'
 export type SalvageDifficulty = 'easy' | 'normal' | 'hard' | 'veryHard'
 
-export const RESIDUE_SHARE: Record<ResidueShare, string> = { some: 'Alcuni residui', mostly: 'Soprattutto residui', only: 'Solo residui' }
-export const SALVAGE_DIFFICULTY: Record<SalvageDifficulty, string> = { easy: 'Scontro facile', normal: 'Scontro normale', hard: 'Scontro difficile', veryHard: 'Scontro molto difficile' }
+export const RESIDUE_SHARE: Record<ResidueShare, string> = { some: t('Alcuni residui'), mostly: t('Soprattutto residui'), only: t('Solo residui') }
+export const SALVAGE_DIFFICULTY: Record<SalvageDifficulty, string> = { easy: t('Scontro facile'), normal: t('Scontro normale'), hard: t('Scontro difficile'), veryHard: t('Scontro molto difficile') }
 
 const counts = (fragments: number, metals: number, components: number): ScrapCounts => ({ fragments, metals, components })
 
@@ -135,9 +136,10 @@ export const boundDamageBonus = (level: number): number => level
 
 /** Il quantum nei prezzi del manuale: 10 = una manciata, 100 = un sacco, 1000 = un forziere */
 export function quantumToGold(quantum: number): string {
-  if (quantum >= 1000) return `${(quantum / 1000).toLocaleString('it-IT', { maximumFractionDigits: 2 })} forzieri`
-  if (quantum >= 100) return `${(quantum / 100).toLocaleString('it-IT', { maximumFractionDigits: 2 })} sacchi`
-  return `${(quantum / 10).toLocaleString('it-IT', { maximumFractionDigits: 1 })} manciate`
+  const amount = (value: number, digits: number) => ({ n: formatNumber(value, { maximumFractionDigits: digits }) })
+  if (quantum >= 1000) return tn(quantum / 1000, '{n} forziere', '{n} forzieri', amount(quantum / 1000, 2))
+  if (quantum >= 100) return tn(quantum / 100, '{n} sacco', '{n} sacchi', amount(quantum / 100, 2))
+  return tn(quantum / 10, '{n} manciata', '{n} manciate', amount(quantum / 10, 1))
 }
 
 export type SalvageRolls = Record<ScrapCategory, number[]>
@@ -153,16 +155,16 @@ export function rollSalvage(dice: ScrapCounts, rng: Rng = Math.random): SalvageR
 
 /** Un pezzo per dado; i risultati fuori dal dado della categoria rendono nullo l'intero recupero */
 export function applySalvage(state: MotherboardState, pcId: string, rolls: SalvageRolls): { state?: MotherboardState; gained?: ScrapItem[]; problem?: string } {
-  if (!state.enabled) return { problem: 'Il modulo La Scheda Madre non è attivo in questa campagna.' }
+  if (!state.enabled) return { problem: t('Il modulo La Scheda Madre non è attivo in questa campagna.') }
   const gained: ScrapItem[] = []
   for (const category of SCRAP_CATEGORIES) {
     for (const roll of rolls[category]) {
       const item = scrapFromRoll(category, roll)
-      if (!item) return { problem: `${SCRAP[category].name}: ogni risultato va da 1 a ${SCRAP[category].die}.` }
+      if (!item) return { problem: t('{name}: ogni risultato va da 1 a {die}.', { name: SCRAP[category].name, die: SCRAP[category].die }) }
       gained.push(item)
     }
   }
-  if (!gained.length) return { problem: 'Nessun dado da tirare.' }
+  if (!gained.length) return { problem: t('Nessun dado da tirare.') }
   const pc = pcOf(state, pcId)
   const scrap = { ...pc.scrap }
   for (const item of gained) scrap[item.id] = (scrap[item.id] ?? 0) + 1
@@ -170,8 +172,8 @@ export function applySalvage(state: MotherboardState, pcId: string, rolls: Salva
 }
 
 export function addRelic(state: MotherboardState, pcId: string, relic: { id: string; name: string }): { state?: MotherboardState; problem?: string } {
-  if (!state.enabled) return { problem: 'Il modulo La Scheda Madre non è attivo in questa campagna.' }
-  if (!relic.name.trim()) return { problem: 'Dai un nome alla reliquia, legato al residuo sconfitto.' }
+  if (!state.enabled) return { problem: t('Il modulo La Scheda Madre non è attivo in questa campagna.') }
+  if (!relic.name.trim()) return { problem: t('Dai un nome alla reliquia, legato al residuo sconfitto.') }
   const pc = pcOf(state, pcId)
   return { state: withPc(state, pcId, { ...pc, relics: [...pc.relics, { id: relic.id, name: relic.name.trim() }] }) }
 }
@@ -185,19 +187,19 @@ export function rollShopStock(rng: Rng = Math.random): Record<string, number> {
 /** Compra (quantità positiva) o vende (negativa) rottami al loro valore; la vendita di reliquie vale 20 */
 export function tradeScrap(state: MotherboardState, pcId: string, scrapId: string, delta: number): { state?: MotherboardState; problem?: string } {
   const item = scrapItem(scrapId)
-  if (!state.enabled) return { problem: 'Il modulo La Scheda Madre non è attivo in questa campagna.' }
-  if (!item || !Number.isSafeInteger(delta) || delta === 0) return { problem: 'Scegli un rottame e una quantità.' }
+  if (!state.enabled) return { problem: t('Il modulo La Scheda Madre non è attivo in questa campagna.') }
+  if (!item || !Number.isSafeInteger(delta) || delta === 0) return { problem: t('Scegli un rottame e una quantità.') }
   const pc = pcOf(state, pcId)
   const owned = pc.scrap[scrapId] ?? 0
   if (delta < 0) {
-    if (owned < -delta) return { problem: `Non ci sono abbastanza pezzi di ${item.name} da vendere.` }
+    if (owned < -delta) return { problem: t('Non ci sono abbastanza pezzi di {name} da vendere.', { name: item.name }) }
     return { state: withPc(state, pcId, { ...pc, quantum: pc.quantum + item.value * -delta, scrap: { ...pc.scrap, [scrapId]: owned + delta } }) }
   }
   const price = item.value * delta
-  if (pc.quantum < price) return { problem: `Servono ${price} quantum.` }
+  if (pc.quantum < price) return { problem: t('Servono {price} quantum.', { price }) }
   const stock = state.shop?.[scrapId]
-  if (stock === undefined) return { problem: 'Tira prima le scorte della baracca per oggi.' }
-  if (stock < delta) return { problem: `La baracca ha solo ${stock} pezzi di ${item.name}.` }
+  if (stock === undefined) return { problem: t('Tira prima le scorte della baracca per oggi.') }
+  if (stock < delta) return { problem: t('La baracca ha solo {stock} pezzi di {name}.', { stock, name: item.name }) }
   return {
     state: { ...withPc(state, pcId, { ...pc, quantum: pc.quantum - price, scrap: { ...pc.scrap, [scrapId]: owned + delta } }), shop: { ...state.shop, [scrapId]: stock - delta } },
   }
@@ -205,7 +207,7 @@ export function tradeScrap(state: MotherboardState, pcId: string, scrapId: strin
 
 export function sellRelic(state: MotherboardState, pcId: string, relicId: string): { state?: MotherboardState; problem?: string } {
   const pc = pcOf(state, pcId)
-  if (!state.enabled || !pc.relics.some((r) => r.id === relicId)) return { problem: 'Reliquia non trovata.' }
+  if (!state.enabled || !pc.relics.some((r) => r.id === relicId)) return { problem: t('Reliquia non trovata.') }
   return { state: withPc(state, pcId, { ...pc, quantum: pc.quantum + RELIC_VALUE, relics: pc.relics.filter((r) => r.id !== relicId) }) }
 }
 
@@ -218,33 +220,33 @@ export function parseCost(text: string): { cost?: Record<string, number>; relics
     const match = part.match(/^(.*?)\s*(?:x\s*)?(\d+)$/i)
     const name = fold(match ? match[1] : part)
     const qty = match ? Number(match[2]) : 1
-    if (!Number.isSafeInteger(qty) || qty < 1) return { problem: `Quantità non valida in «${part}».` }
-    if (name === 'reliquia' || name === 'reliquie') {
+    if (!Number.isSafeInteger(qty) || qty < 1) return { problem: t('Quantità non valida in «{part}».', { part }) }
+    if (name === 'reliquia' || name === 'reliquie' || name === fold(t('Reliquia')) || name === fold(t('Reliquie'))) {
       relics += qty
       continue
     }
     const item = ALL_SCRAP.find((s) => fold(s.name) === name)
-    if (!item) return { problem: `«${part.trim()}» non è un rottame delle tabelle (né «Reliquia»).` }
+    if (!item) return { problem: t('«{trim}» non è un rottame delle tabelle (né «Reliquia»).', { trim: part.trim() }) }
     cost[item.id] = (cost[item.id] ?? 0) + qty
   }
-  if (!Object.keys(cost).length && !relics) return { problem: 'Scrivi almeno un materiale, es. «Bobina 2, Argento 1».' }
+  if (!Object.keys(cost).length && !relics) return { problem: t('Scrivi almeno un materiale, es. «Bobina 2, Argento 1».') }
   return { cost, relics }
 }
 
 export const formatCost = (cost: Record<string, number>, relics: number): string =>
-  [...Object.entries(cost).map(([id, n]) => `${scrapItem(id)?.name ?? id} ${n}`), ...(relics ? [`Reliquia ${relics}`] : [])].join(', ')
+  [...Object.entries(cost).map(([id, n]) => `${scrapItem(id)?.name ?? id} ${n}`), ...(relics ? [t('Reliquia {relics}', { relics })] : [])].join(', ')
 
 /** Mossa d'interludio: spende i rottami (e reliquie qualsiasi) del progetto se il rango lo consente */
 export function craftUpgrade(state: MotherboardState, pc: PC, designId: string, id: string): { state?: MotherboardState; problem?: string } {
   const design = state.designs.find((d) => d.id === designId)
-  if (!state.enabled || !design) return { problem: 'Progetto non trovato.' }
-  if (!design.cost || typeof design.cost !== 'object' || Array.isArray(design.cost) || !Number.isSafeInteger(design.relics) || design.relics < 0 || Object.entries(design.cost).some(([sid, n]) => !scrapItem(sid) || !Number.isSafeInteger(n) || n < 0)) return { problem: 'Costo del progetto non valido: correggi rottami e reliquie.' }
-  if (tierOfLevel(pc.level) < design.tier) return { problem: `${design.name} richiede un PG di rango ${design.tier}.` }
+  if (!state.enabled || !design) return { problem: t('Progetto non trovato.') }
+  if (!design.cost || typeof design.cost !== 'object' || Array.isArray(design.cost) || !Number.isSafeInteger(design.relics) || design.relics < 0 || Object.entries(design.cost).some(([sid, n]) => !scrapItem(sid) || !Number.isSafeInteger(n) || n < 0)) return { problem: t('Costo del progetto non valido: correggi rottami e reliquie.') }
+  if (tierOfLevel(pc.level) < design.tier) return { problem: t('{name} richiede un PG di rango {tier}.', { name: design.name, tier: design.tier }) }
   const own = pcOf(state, pc.id)
-  if (Object.keys(design.cost).some((sid) => !Number.isSafeInteger(own.scrap[sid] ?? 0) || (own.scrap[sid] ?? 0) < 0)) return { problem: 'Scorta di rottami non valida: correggi le quantità prima di creare.' }
+  if (Object.keys(design.cost).some((sid) => !Number.isSafeInteger(own.scrap[sid] ?? 0) || (own.scrap[sid] ?? 0) < 0)) return { problem: t('Scorta di rottami non valida: correggi le quantità prima di creare.') }
   const missing = Object.entries(design.cost).filter(([sid, n]) => (own.scrap[sid] ?? 0) < n)
-  if (missing.length) return { problem: `Mancano: ${missing.map(([sid, n]) => `${scrapItem(sid)?.name ?? sid} ${n - (own.scrap[sid] ?? 0)}`).join(', ')}.` }
-  if (own.relics.length < design.relics) return { problem: `Servono ${design.relics} reliquie.` }
+  if (missing.length) return { problem: t('Mancano: {v}.', { v: missing.map(([sid, n]) => `${scrapItem(sid)?.name ?? sid} ${n - (own.scrap[sid] ?? 0)}`).join(', ') }) }
+  if (own.relics.length < design.relics) return { problem: t('Servono {relics} reliquie.', { relics: design.relics }) }
   const scrap = { ...own.scrap }
   for (const [sid, n] of Object.entries(design.cost)) scrap[sid] -= n
   const relics = own.relics.slice(design.relics)
@@ -255,22 +257,22 @@ export function craftUpgrade(state: MotherboardState, pc: PC, designId: string, 
 /** Addestramento Ikonis del Guerriero: un potenziamento già creato e installato, senza costo */
 export function grantStartingUpgrade(state: MotherboardState, pc: PC, designId: string, id: string): { state?: MotherboardState; problem?: string } {
   const design = state.designs.find((d) => d.id === designId)
-  if (!state.enabled || !design) return { problem: 'Progetto non trovato.' }
-  if (pc.classId !== 'warrior') return { problem: 'L’Addestramento Ikonis sostituisce un privilegio del Guerriero.' }
+  if (!state.enabled || !design) return { problem: t('Progetto non trovato.') }
+  if (pc.classId !== 'warrior') return { problem: t('L’Addestramento Ikonis sostituisce un privilegio del Guerriero.') }
   const own = pcOf(state, pc.id)
-  if (own.upgrades.some((u) => u.note.includes('Addestramento Ikonis'))) return { problem: 'Il potenziamento iniziale è già stato assegnato.' }
-  const upgrade: MotherboardUpgrade = { id, designId: design.id, name: design.name, note: `${design.note ? `${design.note} · ` : ''}Addestramento Ikonis`, installed: true, spent: { scrap: {}, relics: [] } }
+  if (own.upgrades.some((u) => u.note.includes('Addestramento Ikonis'))) return { problem: t('Il potenziamento iniziale è già stato assegnato.') }
+  const upgrade: MotherboardUpgrade = { id, designId: design.id, name: design.name, note: t('{note}Addestramento Ikonis', { note: design.note ? `${design.note} · ` : '' }), installed: true, spent: { scrap: {}, relics: [] } }
   return { state: withPc(state, pc.id, { ...own, upgrades: [...own.upgrades, upgrade] }) }
 }
 
 /** Installa o rimuove; si scambiano negli interludi, entro le caselle del rango */
 export function setInstalled(state: MotherboardState, pc: PC, upgradeId: string, installed: boolean, interlude = false): { state?: MotherboardState; problem?: string } {
-  if (!interlude) return { problem: 'Conferma che il PG si trovi durante un interludio prima di scambiare i potenziamenti.' }
+  if (!interlude) return { problem: t('Conferma che il PG si trovi durante un interludio prima di scambiare i potenziamenti.') }
   const own = pcOf(state, pc.id)
   const target = own.upgrades.find((u) => u.id === upgradeId)
-  if (!state.enabled || !target) return { problem: 'Potenziamento non trovato.' }
+  if (!state.enabled || !target) return { problem: t('Potenziamento non trovato.') }
   const used = own.upgrades.filter((u) => u.installed && u.id !== upgradeId).length
-  if (installed && used >= upgradeSlots(pc.level)) return { problem: `L’Ikonis ha ${upgradeSlots(pc.level)} caselle, tutte occupate: togline uno prima.` }
+  if (installed && used >= upgradeSlots(pc.level)) return { problem: t('L’Ikonis ha {upgradeSlots} caselle, tutte occupate: togline uno prima.', { upgradeSlots: upgradeSlots(pc.level) }) }
   return { state: withPc(state, pc.id, { ...own, upgrades: own.upgrades.map((u) => (u.id === upgradeId ? { ...u, installed } : u)) }) }
 }
 
@@ -278,7 +280,7 @@ export function setInstalled(state: MotherboardState, pc: PC, upgradeId: string,
 export function dismantleUpgrade(state: MotherboardState, pcId: string, upgradeId: string): { state?: MotherboardState; problem?: string } {
   const own = pcOf(state, pcId)
   const target = own.upgrades.find((u) => u.id === upgradeId)
-  if (!state.enabled || !target) return { problem: 'Potenziamento non trovato.' }
+  if (!state.enabled || !target) return { problem: t('Potenziamento non trovato.') }
   const scrap = { ...own.scrap }
   for (const [sid, n] of Object.entries(target.spent.scrap)) scrap[sid] = (scrap[sid] ?? 0) + n
   return { state: withPc(state, pcId, { ...own, scrap, relics: [...own.relics, ...target.spent.relics], upgrades: own.upgrades.filter((u) => u.id !== upgradeId) }) }

@@ -7,6 +7,7 @@ import { uid, useStore } from '../../store/useStore.ts'
 import { EnvironmentAtTable } from './EnvironmentAtTable.tsx'
 import { Field } from '../common.tsx'
 import type { ApplyEdit } from './AdventureEditor.tsx'
+import { t } from '../../i18n/i18n.ts'
 const EnvironmentEditor = lazy(() => import('../AdversaryEditor.tsx').then((m) => ({ default: m.EnvironmentEditor })))
 
 /** Usa riferimenti esistenti o una copia nuova: mai modifica globale implicita dell'originale. */
@@ -27,23 +28,23 @@ export function SceneEnvironmentEditor({ adventure, scene, apply }: { adventure:
     apply(assignAdventureEnvironment({ ...adventure, bestiary: bestiaryFor(adventure, s) }, scene.id, environment, allUses))
     setSelectedId(environment?.id ?? '')
   }
-  return <section className="panel flat stack tight" aria-label="Ambiente della scena">
-    <h4>Ambiente della scena</h4>
-    <p className="muted">Scegli dal compendio o crea una scheda. La variante ha un nuovo identificatore: l’originale e le altre avventure restano intatti. Lo scontro già in corso non viene modificato.</p>
-    <Field label="Cerca ambiente"><input value={query} onChange={(e) => setQuery(e.target.value)} /></Field>
-    <Field label="Ambiente da associare"><select value={selectedId} onChange={(e) => setSelectedId(e.target.value)}>
-      <option value="">Nessuno</option>
-      {currentId && !available.some((e) => e.id === currentId) && <option value={currentId} disabled>Riferimento mancante · {currentId}</option>}
-      {filtered.map((e) => <option key={e.id} value={e.id}>{e.name} · R{e.tier}{local.some((x) => x.id === e.id) ? ' · avventura' : ' · compendio'}</option>)}
+  return <section className="panel flat stack tight" aria-label={t('Ambiente della scena')}>
+    <h4>{t('Ambiente della scena')}</h4>
+    <p className="muted">{t('Scegli dal compendio o crea una scheda. La variante ha un nuovo identificatore: l’originale e le altre avventure restano intatti. Lo scontro già in corso non viene modificato.')}</p>
+    <Field label={t('Cerca ambiente')}><input value={query} onChange={(e) => setQuery(e.target.value)} /></Field>
+    <Field label={t('Ambiente da associare')}><select value={selectedId} onChange={(e) => setSelectedId(e.target.value)}>
+      <option value="">{t('Nessuno')}</option>
+      {currentId && !available.some((e) => e.id === currentId) && <option value={currentId} disabled>{t('Riferimento mancante · {currentId}', { currentId })}</option>}
+      {filtered.map((e) => <option key={e.id} value={e.id}>{e.name} · R{e.tier}{local.some((x) => x.id === e.id) ? t(' · avventura') : t(' · compendio')}</option>)}
     </select></Field>
-    {currentId && <label><input type="checkbox" checked={allUses} onChange={(e) => setAllUses(e.target.checked)} />Sostituisci in tutte le scene che usano questo ambiente</label>}
+    {currentId && <label><input type="checkbox" checked={allUses} onChange={(e) => setAllUses(e.target.checked)} />{t('Sostituisci in tutte le scene che usano questo ambiente')}</label>}
     <div className="row tight">
-      <button className="small primary" disabled={selectedId === currentId || (!!selectedId && !selected)} onClick={() => assign(selected ?? null)}>Usa questo ambiente</button>
-      <button className="small" onClick={() => setEditing(blankEnvironment())}>Crea ambiente…</button>
-      <button className="small" disabled={!current} onClick={() => current && setEditing({ ...current, id: uid('env'), name: `${current.name} · variante` })}>Crea variante dell’ambiente…</button>
+      <button className="small primary" disabled={selectedId === currentId || (!!selectedId && !selected)} onClick={() => assign(selected ?? null)}>{t('Usa questo ambiente')}</button>
+      <button className="small" onClick={() => setEditing(blankEnvironment())}>{t('Crea ambiente…')}</button>
+      <button className="small" disabled={!current} onClick={() => current && setEditing({ ...current, id: uid('env'), name: t('{name} · variante', { name: current.name }) })}>{t('Crea variante dell’ambiente…')}</button>
     </div>
-    {selected?.source === 'import' && <small className="warn">Scheda dal manuale: l’avventura con questa copia resta nel browser e non viene esportata automaticamente.</small>}
-    {selected && <details><summary>Anteprima dell’ambiente scelto</summary><EnvironmentAtTable environment={selected} embedded /></details>}
-    {editing && <Suspense fallback={<p role="status">Apertura editor…</p>}><EnvironmentEditor initial={editing} onClose={() => setEditing(null)} onSave={assign} /></Suspense>}
+    {selected?.source === 'import' && <small className="warn">{t('Scheda dal manuale: l’avventura con questa copia resta nel browser e non viene esportata automaticamente.')}</small>}
+    {selected && <details><summary>{t('Anteprima dell’ambiente scelto')}</summary><EnvironmentAtTable environment={selected} embedded /></details>}
+    {editing && <Suspense fallback={<p role="status">{t('Apertura editor…')}</p>}><EnvironmentEditor initial={editing} onClose={() => setEditing(null)} onSave={assign} /></Suspense>}
   </section>
 }

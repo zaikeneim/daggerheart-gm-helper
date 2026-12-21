@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import type { SavedResolution } from '../features/table/actions/types.ts'
 import { Icon } from './ui/Icon.tsx'
-import { colossusHas, colossusSegmentHp, releaseSlam, segmentArmored, segmentAttackRange, segmentWeakPoint, SLAM, slamHeldBy, SWAT_BUGS } from '../rules/colossusFeatures.ts'
+import { colossusHas, segmentArmored, segmentAttackRange, segmentWeakPoint, SLAM, slamHeldBy, SWAT_BUGS } from '../rules/colossusFeatures.ts'
 import { rollDie } from '../rules/dice.ts'
-import { afterTerraDamage, isTerranamancer } from '../rules/terranamancer.ts'
+import { isTerranamancer } from '../rules/terranamancer.ts'
 import { TerranamancerDialog } from './TerranamancerDialog.tsx'
 import { CurseDialog } from './CurseDialog.tsx'
 import { curseKinds } from '../rules/andaluriaCurses.ts'
@@ -15,7 +16,7 @@ import { dreadWitheringReceipt, rollAdversaryAttackDamage } from '../rules/dread
 import { AdversaryBlock } from './StatBlocks.tsx'
 import { tierOfLevel } from '../rules/constants.ts'
 import { isHomebrewAdversary } from '../rules/adversaryBuilder.ts'
-import { hordeIsWeakened, minionsDefeated, resolveDamage, SEVERITY_LABEL, type Resistance } from '../rules/damage.ts'
+import { hordeIsWeakened, type Resistance } from '../rules/damage.ts'
 import { type D20Result, type DamageRoll } from '../rules/dice.ts'
 import { ADVERSARY_MARK_KINDS, ADVERSARY_MARKS, doomActive, effectiveDifficulty, effectiveThresholds, hasMark, hexCount, hexLimit, marksOf, removeMark } from '../rules/hopeFear.ts'
 import { LOG_LIMIT, pcEvasion, uid, useStore } from '../store/useStore.ts'
@@ -27,7 +28,7 @@ import { ADVERSARY_TACTICS } from '../data/theater.ts'
 import { notify } from './ui/dialogStore.ts'
 import { classInfo } from '../rules/classes.ts'
 import { useBlobUrl } from '../storage/useBlobUrl.ts'
-import { activationCount, activationLimit, hasOpenSpotlight, isSlow } from '../rules/adversaryActions.ts'
+import { activationCount, activationLimit, hasOpenSpotlight, isSlow, resolveAdversaryAction } from '../rules/adversaryActions.ts'
 import { commitAdversaryAction } from '../store/adversaryActions.ts'
 import { AdversaryFeatureDialog } from './AdversaryFeatureDialog.tsx'
 import { prepareAdversaryAttack } from '../rules/adversaryAttack.ts'
@@ -42,7 +43,7 @@ import { availableAttackDefenses, resolveAttackDefense, type AttackDefenseContex
 import { companionDefenseAvailable, focusDefenseAvailable, scorpionDefenseAvailable } from '../rules/attackDefenseMath.ts'
 import { hasClass } from '../rules/classAccess.ts'
 import { applyHfMark } from '../rules/hopeFearMarks.ts'
-import { readPersistedRaw } from '../store/layeredStorage.ts'
+import { readPersistedFields } from '../store/layeredStorage.ts'
 import { TablePortraitsButton } from './TablePortraitsButton.tsx'
 import { clearAttackPoison } from '../rules/assassinPoisons.ts'
 import { rollCommandProblem, rollCommandStamp } from '../store/rollCommandGuard.ts'
@@ -51,8 +52,10 @@ import { resolveSummonDamage, summonAttackTargets } from '../rules/summonTargets
 import { runDomainAction } from '../store/domainActions.ts'
 import { adversaryTypeHint, adversaryTypeLabel, rangeLabel } from '../i18n/labels.ts'
 import { t } from '../i18n/i18n.ts'
+import { resolveEnemyDamage } from '../rules/enemyDamage.ts'
+import { ResolutionSurface } from '../features/table/components/ResolutionSurface.tsx'
 
-export function AdversaryCombatCard({ inst, pcs }: { inst: AdversaryInstance; pcs: PC[] }) {
+export function AdversaryCombatCard({ inst, pcs, onAttack, onFeature }: { inst: AdversaryInstance; pcs: PC[]; onAttack?: (featureIndex?: number) => void; onFeature?: (featureIndex: number) => void }) {
   const combat = useStore((s) => s.combat)!
   const grid = useStore((s) => !!s.settings.gridRanges)
   const { updateInstance, removeInstance, addLog } = useStore.getState()
@@ -82,29 +85,18 @@ export function AdversaryCombatCard({ inst, pcs }: { inst: AdversaryInstance; pc
 
   function applyDamage() {
     if (dmg === '' || dmg <= 0) return
-    if (tpl.type === 'Minion') {
-      const n = minionsDefeated(resolveDamage({ amount: dmg, major: null, severe: null, resistance }).effectiveDamage, tpl.minionThreshold)
-      updateInstance(inst.id, { hpMarked: tpl.hp, defeated: true })
-      setMinionExtra(n - 1)
-      setLastHit(t('{dmg} danni: abbattuto{n}', { dmg, n: n > 1 ? t(', e fino a {n} altri gregari entro portata', { n: n - 1 }) : '' }))
-      addLog('combat', t('{label} abbattuto ({dmg} danni{n})', { label: inst.label, dmg, n: n > 1 ? t(', +{n} gregari', { n: n - 1 }) : '' }))
-      setDmg('')
-      return
-    }
-    const r0 = resolveDamage({ amount: dmg, major: th.major, severe: th.severe, resistance })
-    const segment = segmentPassives ? colossusSegmentHp(inst, r0.hp, { attack: hitSource !== 'other', melee: hitSource === 'melee' }) : { hp: r0.hp, notes: [] as string[] }
-    const r = { ...r0, hp: segment.hp }
-    const hpMarked = Math.min(tpl.hp, inst.hpMarked + r.hp)
-    const defeated = hpMarked >= tpl.hp
-    // Terranamante: il Vento cade con qualsiasi danno, la Pietra con un danno Grave
-    const terra = afterTerraDamage(inst, r.hp, r.severity === 'severe' || r.severity === 'massive')
-    updateInstance(inst.id, { hpMarked, defeated, ...(terra !== inst ? { effects: terra.effects } : {}) })
-    // Schianto: un danno Maggiore o superiore al braccio libera chi tratteneva
-    const held = tpl.features.some((f) => SLAM.test(f.name.trim())) && ['major', 'severe', 'massive'].includes(r.severity) ? slamHeldBy(useStore.getState().pcs, inst.id) : []
-    if (held.length) useStore.setState({ pcs: releaseSlam(useStore.getState().pcs, inst.id) })
-    const text = t('{label}: {effectiveDamage} danni ({SEVERITY_LABEL}) → segna {hp} PF{defeated}{v}{v2}', { label: inst.label, effectiveDamage: r.effectiveDamage, SEVERITY_LABEL: SEVERITY_LABEL[r.severity], hp: r.hp, defeated: defeated ? t(' — SCONFITTO') : '', v: segment.notes.length ? ` · ${segment.notes.join(' · ')}` : '', v2: held.length ? t(' · Schianto: liberati {v}', { v: held.map((p) => p.name).join(', ') }) : '' })
-    setLastHit(text)
-    addLog('combat', text)
+    const eventId = crypto.randomUUID()
+    let note = '', extraMinions = 0
+    const problem = runDomainAction((state) => {
+      if (!state.combat || state.combat.id !== combat.id) return { problem: t('Scontro non più disponibile.') }
+      const result = resolveEnemyDamage(state.pcs, state.combat, { eventId, targetId: inst.id, amount: dmg, resistance, source: hitSource })
+      note = result.note ?? ''
+      extraMinions = result.extraMinions ?? 0
+      return result
+    })
+    if (problem) return void notify(problem, { kind: 'warning' })
+    setLastHit(note)
+    setMinionExtra(extraMinions)
     setDmg('')
   }
 
@@ -123,6 +115,7 @@ export function AdversaryCombatCard({ inst, pcs }: { inst: AdversaryInstance; pc
   }
 
   function spendFear(f: Feature) {
+    if (onFeature) return onFeature(tpl.features.indexOf(f))
     setUsingFeature(f)
   }
 
@@ -219,7 +212,7 @@ export function AdversaryCombatCard({ inst, pcs }: { inst: AdversaryInstance; pc
             <button className="small" onClick={spotlight} disabled={hasOpenSpotlight(combat, inst.id) || activationCount(inst) >= activationLimit(inst)}>
               <Icon name="session-spotlight" />{' '}{t('Riflettori')}
             </button>
-            <button className="small" onClick={() => setAttacking(true)}>
+            <button className="small" onClick={() => onAttack ? onAttack() : setAttacking(true)}>
               <Icon name="dice-action" />{' '}{t('Attacca')}
             </button>
           </>
@@ -247,7 +240,7 @@ export function AdversaryCombatCard({ inst, pcs }: { inst: AdversaryInstance; pc
         </button>
       </div>
       {details && <AdversaryBlock a={tpl} onUseFear={spendFear} compact />}
-      {tpl.features.length > 0 && <details><summary>{t('Usa una caratteristica · costi e Riflettori')}</summary><div className="row tight">{tpl.features.map((f, i) => <button className="small" key={i} onClick={() => setUsingFeature(f)}>{f.name}</button>)}</div><small className="muted">{t('Paura dei Riflettori separata dalla Paura della capacità; Stress a carico dell’avversario.')}</small></details>}
+      {tpl.features.length > 0 && <details><summary>{t('Usa una caratteristica · costi e Riflettori')}</summary><div className="row tight">{tpl.features.map((f, i) => <button className="small" key={i} onClick={() => onFeature ? onFeature(i) : setUsingFeature(f)}>{f.name}</button>)}</div><small className="muted">{t('Paura dei Riflettori separata dalla Paura della capacità; Stress a carico dell’avversario.')}</small></details>}
       {usingFeature && <AdversaryFeatureDialog inst={inst} feature={usingFeature} onClose={() => setUsingFeature(null)} />}
       {!inst.defeated && <button className="small ghost" onClick={() => setReacting(true)}>{t('Opportunità / Esperienze…')}</button>}
       {reacting && <CombatReactionsDialog inst={inst} onClose={() => setReacting(false)} />}
@@ -255,7 +248,7 @@ export function AdversaryCombatCard({ inst, pcs }: { inst: AdversaryInstance; pc
       {terra && <TerranamancerDialog inst={inst} onClose={() => setTerra(false)} />}
       {!inst.defeated && curseKinds(inst).length > 0 && <button className="small ghost" onClick={() => setCurse(true)}>{t('Maledizione…')}</button>}
       {curse && <CurseDialog inst={inst} onClose={() => setCurse(false)} />}
-      {!details && tpl.features.some((f) => f.fearCost) && (
+      {!onFeature && !details && tpl.features.some((f) => f.fearCost) && (
         <div className="row tight">
           {tpl.features
             .filter((f) => f.fearCost)
@@ -334,7 +327,7 @@ function MarkTags({ inst, pcs }: { inst: AdversaryInstance; pcs: PC[] }) {
 function MarkModal({ inst, pcs, onClose }: { inst: AdversaryInstance; pcs: PC[]; onClose: () => void }) {
   const combat = useStore((s) => s.combat)
   const [signature] = useState(() => { const s = useStore.getState(); return JSON.stringify([s.pcs, s.combat]) })
-  const persistedSignature = () => { const saved = JSON.parse(readPersistedRaw('daggerheart-gm-helper')); return JSON.stringify([saved.state?.pcs, saved.state?.combat]) }
+  const persistedSignature = () => { const saved = readPersistedFields('daggerheart-gm-helper', ['pcs', 'combat']); return JSON.stringify([saved?.pcs, saved?.combat]) }
   const [savedSignature] = useState(persistedSignature)
   const [markStamp] = useState(rollCommandStamp)
   const firstKind: AdversaryMarkKind = pcs.some((p) => hasClass(p, 'assassin')) ? 'markedForDeath' : pcs.some((p) => hasClass(p, 'witch')) ? 'hexed' : 'drained'
@@ -421,8 +414,9 @@ function MarkModal({ inst, pcs, onClose }: { inst: AdversaryInstance; pcs: PC[];
   )
 }
 
-function AttackModal({ inst, damage, pcs, onClose }: { inst: AdversaryInstance; damage: string; pcs: PC[]; onClose: () => void }) {
+export function AttackModal({ inst, damage, pcs, onClose, inline = false, initialFeatureIndex = -1, onReceipt }: { inst: AdversaryInstance; damage: string; pcs: PC[]; onClose: () => void; inline?: boolean; initialFeatureIndex?: number; onReceipt?: (receipt: SavedResolution) => void }) {
   const { addLog, updateInstance } = useStore.getState()
+  const [originCampaignId] = useState(() => useStore.getState().activeCampaignId)
   const fear = useStore((s) => s.fear)
   const grid = useStore((s) => !!s.settings.gridRanges)
   const tpl = inst.template
@@ -432,7 +426,7 @@ function AttackModal({ inst, damage, pcs, onClose }: { inst: AdversaryInstance; 
   const chained = hasMark(inst, 'chained')
   // Tracciato della Rovina, rango 3: gli avversari hanno Cuore Oscuro
   const darkHearted = useStore((s) => doomActive(s.campaign.trackers, 'doom-3'))
-  const [targetId, setTargetId] = useState(pcs[0]?.id ?? '')
+  const [targetId, setTargetId] = useState(inline ? '' : pcs[0]?.id ?? '')
   const [adv, setAdv] = useState<-1 | 0 | 1>(poisoned ? -1 : 0)
   const [dmgNotes, setDmgNotes] = useState<string[]>([])
   const [expIndex, setExpIndex] = useState<number>(-1)
@@ -444,8 +438,8 @@ function AttackModal({ inst, damage, pcs, onClose }: { inst: AdversaryInstance; 
   const [confirmedTargets, setConfirmedTargets] = useState(false)
   const [groupIds, setGroupIds] = useState<string[] | null>(null)
   const [damageExpr, setDamageExpr] = useState(damage)
-  const [featureIndex, setFeatureIndex] = useState(-1)
-  const [featureStress, setFeatureStress] = useState(0), [featureFear, setFeatureFear] = useState(0)
+  const [featureIndex, setFeatureIndex] = useState(initialFeatureIndex)
+  const [featureStress, setFeatureStress] = useState(tpl.features[initialFeatureIndex]?.stressCost ?? 0), [featureFear, setFeatureFear] = useState(tpl.features[initialFeatureIndex]?.fearCost ?? 0)
   const [confirmedCosts, setConfirmedCosts] = useState(false)
   const [overrideReason, setOverrideReason] = useState('')
   const [tableDie, setTableDie] = useState<number | ''>(''), [secondDie, setSecondDie] = useState<number | ''>('')
@@ -455,6 +449,7 @@ function AttackModal({ inst, damage, pcs, onClose }: { inst: AdversaryInstance; 
   const [umbraTouched, setUmbraTouched] = useState(false)
   const [swatBugs, setSwatBugs] = useState(false)
   const [problem, setProblem] = useState('')
+  const [manualEnemyDamage, setManualEnemyDamage] = useState<number | ''>('')
   const [dissolvedSummons, setDissolvedSummons] = useState<{ id: string; name: string }[]>([])
   const [resolvedTargets, setResolvedTargets] = useState<{ id: string; name: string; evasion: number; hit: boolean }[]>([])
   const [appliedTargets, setAppliedTargets] = useState<string[]>([])
@@ -485,10 +480,22 @@ function AttackModal({ inst, damage, pcs, onClose }: { inst: AdversaryInstance; 
   // stesso calcolo della regola: Invocazione Straziante aggiunge uno svantaggio
   const harrowed = hfEnemyAttackDisadvantage(inst)
   const effectiveAdvantage = Math.max(-1, (defensiveSingle && target ? defensiveAttackAdvantage(target, adv, melee, payingDefensive) : adv) - harrowed) as -1 | 0 | 1
+  const activationPreview = inline && combat ? resolveAdversaryAction(combat, fear, inst.id, {
+    mode: selectedFeature?.kind === 'Reaction' ? 'reaction' : 'action',
+    fear: featureFear + Number(expIndex >= 0) + Number(darkHeartSelected),
+    stress: featureStress + Number(payingDefensive), featureName: selectedFeature?.name,
+    confirmed: confirmedTargets, overrideReason,
+    groupIds: groupIds ? [inst.id, ...groupIds] : undefined,
+  }) : undefined
 
   function attack() {
     const state = useStore.getState()
     if (!state.combat) return setProblem(t('Scontro non più disponibile.'))
+    if (inline) {
+      const changed = rollCommandProblem(rollCommandStamp())
+      if (changed) return setProblem(changed)
+      if (roll) return
+    }
     if (umbraTouched && !umbraHatredAvailable(state.campaign)) return setProblem(t('Toccato dall’Umbra richiede il modello L’Era di Umbra attivo.'))
     if (melee || umbraTouched || colossusOf(state.combat, inst.id)) {
       const changed = rollCommandProblem(rollCommandStamp())
@@ -526,6 +533,15 @@ function AttackModal({ inst, damage, pcs, onClose }: { inst: AdversaryInstance; 
 
   function rollDmg() {
     if (!defenseContext) return
+    if (inline && (dmgRoll || appliedTargets.length)) return
+    if (manualEnemyDamage !== '' && (!Number.isSafeInteger(manualEnemyDamage) || manualEnemyDamage < 0)) return setProblem(t('Danno non valido.'))
+    if (manualEnemyDamage !== '') {
+      const damage: DamageRoll = { expr: resolvedDamage, total: manualEnemyDamage, rolls: [], modifier: manualEnemyDamage, bonusFromCrit: 0 }
+      setDmgRoll(damage)
+      setDefenseContext((context) => context ? { ...context, damage } : context)
+      addLog('combat', t('{name}: danno totale dichiarato {amount}', { name: inst.label, amount: damage.total }))
+      return
+    }
     const rolled = rollAdversaryAttackDamage(defenseContext)
     if (!rolled) return setDmgRoll(null)
     setDmgRoll(rolled.damage)
@@ -559,12 +575,27 @@ function AttackModal({ inst, damage, pcs, onClose }: { inst: AdversaryInstance; 
     return null
   }
 
+  useEffect(() => {
+    if (!roll || !defenseContext || !onReceipt) return
+    onReceipt({
+      resolutionKind: 'enemy-roll', eventId: defenseContext.id,
+      campaignId: originCampaignId, combatId: defenseContext.combatId, actorId: inst.id,
+      total: roll.total, outcome: hitLine, formula: resolvedDamage,
+      damage: dmgRoll?.total, damageType: resolvedType, melee,
+      hit: resolvedTargets.some((target) => target.hit),
+      special: !!defenseContext.groupDamage || !!shadowBlight || !!umbraTouched || !!defenseContext.damageByTarget,
+      applied: appliedTargets.length === resolvedTargets.filter((target) => target.hit).length,
+      enemyTargets: resolvedTargets,
+    })
+  }, [roll, defenseContext, originCampaignId, inst.id, hitLine, resolvedDamage, dmgRoll, resolvedType, melee, resolvedTargets, shadowBlight, umbraTouched, appliedTargets, onReceipt])
   return (
-    <Modal title={t('{label} attacca', { label: inst.label })} onClose={onClose}>
+    <ResolutionSurface inline={inline} title={t('{label} attacca', { label: inst.label })} onClose={onClose}>
+      <fieldset disabled={inline && !!roll} className="table-preparation">
       <div className="row">
         <label>
           {t('Bersaglio')}
-          <select value={targetId} onChange={(e) => { setTargetId(e.target.value); setIgnoreDefensiveStress(false) }}>
+          <select aria-label={t('Bersaglio')} value={targetId} onChange={(e) => { setTargetId(e.target.value); setIgnoreDefensiveStress(false) }}>
+            {inline && <option value="">{t('Scegli un bersaglio')}</option>}
             {pcs.map((p) => (
               <option key={p.id} value={p.id}>
                 {t('{name} (Evasione {pcEvasion}', { name: p.name, pcEvasion: pcEvasion(p) })})
@@ -654,19 +685,26 @@ function AttackModal({ inst, damage, pcs, onClose }: { inst: AdversaryInstance; 
           {[drained && t('Prosciugato: tira un d12'), poisoned && t('Viticcio della Mezzanotte: svantaggio'), chained && t('Incatenato: il bersaglio segna 1 PF in meno'), harrowed && t('Invocazione Straziante: svantaggio, 1 Stress se fallisce')].filter(Boolean).join(' · ')}
         </small>
       )}
-      <button className="primary" onClick={attack}>
+      <button className="primary" onClick={attack} disabled={inline && (!targetId || !!roll)}>
         {t('Tira attacco (d')}{drained ? 12 : 20})
       </button>
+      {inline && <p role="status">{activationPreview?.problem ?? activationPreview?.note}</p>}
+      {inline && isSlow(inst) && !inst.slowReady && <button onClick={() => {
+        const result = commitAdversaryAction(inst.id, { mode: 'spotlight' })
+        if (result.problem) setProblem(result.problem)
+      }}>{t('Riflettori')}</button>}
+      </fieldset>
       {roll && <D20View r={roll} />}
       {dissolvedSummons.map((s) => <p role="status" key={s.id}>{t('{name}: dissolto al bersagliamento, anche senza danni.', { name: s.name })}</p>)}
       {resolvedTargets.length > 0 && <ul>{resolvedTargets.map((p) => <li key={p.id}>{p.name}: {p.hit ? t('colpito') : t('mancato')}{' '}{t('· Evasione {evasion}', { evasion: p.evasion })}{defenseContext?.attackPenalties?.[p.id] ? t(' · Velo: {total} − {attackPenalties} = {n}', { total: defenseContext.roll.total, attackPenalties: defenseContext.attackPenalties[p.id], n: defenseContext.roll.total - defenseContext.attackPenalties[p.id] }) : ''}</li>)}</ul>}
       {defenseContext && availableAttackDefenses(pcs, defenseContext).some((c) => !combat?.resolvedEventIds?.includes(`defense:${defenseContext.id}:${c.ownerId}:${c.kind}`)) && <button onClick={() => setDefending(true)}>{t('Reazioni al tiro · difese e rilanci…')}</button>}
       {defending && defenseContext && <AttackDefenseDialog context={defenseContext} onUse={defend} onClose={() => setDefending(false)} />}
       {roll && hitLine && <p className="generated">{hitLine}</p>}
-      {roll?.success && (
-        <button onClick={rollDmg} disabled={appliedTargets.length > 0}>
-          {t('Tira danni {resolvedDamage}', { resolvedDamage })}
-          {roll.crit ? t(' (critico: massimo + tiro)') : ''}
+      {inline && !!roll && resolvedTargets.some((target) => target.hit) && !dmgRoll && <label>{t('Danno totale già tirato al tavolo')}<input aria-label={t('Danno totale già tirato al tavolo')} type="number" min={0} value={manualEnemyDamage} onChange={(event) => setManualEnemyDamage(event.target.value === '' ? '' : Number(event.target.value))} /><small>{t('Inserisci il totale completo, inclusi critico e bonus confermati. Nessun dado aggiuntivo viene lanciato.')}</small></label>}
+      {(inline ? resolvedTargets.some((target) => target.hit) : roll?.success) && (
+        <button onClick={rollDmg} disabled={appliedTargets.length > 0 || inline && !!dmgRoll}>
+          {manualEnemyDamage === '' ? t('Tira danni {resolvedDamage}', { resolvedDamage }) : t('Registra danni {amount}', { amount: manualEnemyDamage })}
+          {roll?.crit ? t(' (critico: massimo + tiro)') : ''}
         </button>
       )}
       {dmgRoll && (
@@ -683,6 +721,8 @@ function AttackModal({ inst, damage, pcs, onClose }: { inst: AdversaryInstance; 
       {dmgRoll && resolvedTargets.filter((p) => p.hit).map((p) => <button className="primary" key={p.id} disabled={appliedTargets.includes(p.id)} onClick={() => pcs.some((pc) => pc.id === p.id) ? setApplyTo(pcs.find((pc) => pc.id === p.id)!) : damageSummon(p.id)}>{appliedTargets.includes(p.id) ? t('Applicato a {name}', { name: p.name }) : t('Applica a {name}', { name: p.name })}</button>)}
       {applyTo && (
         <PcDamageModal
+          inline={inline}
+          attackEventId={inline && defenseContext ? `${defenseContext.id}:${applyTo.id}` : undefined}
           pc={pcs.find((p) => p.id === applyTo.id) ?? applyTo}
           initialAmount={defenseContext?.damageByTarget?.[applyTo.id]?.total ?? dmgRoll?.total}
           initialDamageType={resolvedType}
@@ -697,6 +737,6 @@ function AttackModal({ inst, damage, pcs, onClose }: { inst: AdversaryInstance; 
           }}
         />
       )}
-    </Modal>
+    </ResolutionSurface>
   )
 }

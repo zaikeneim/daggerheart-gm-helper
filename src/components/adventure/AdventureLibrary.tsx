@@ -7,8 +7,9 @@ import type { Adventure } from '../../types.ts'
 import { Empty, Modal } from '../common.tsx'
 import { confirmDialog, notify } from '../ui/dialogStore.ts'
 import { applyAttachPlan } from './adventureHooks.ts'
+import { formatDate, t } from '../../i18n/i18n.ts'
 
-const ORIGIN_LABEL = { pdf: 'PDF', docx: 'Word', markdown: 'Markdown', manual: 'scritta a mano' } as const
+const ORIGIN_LABEL = { pdf: 'PDF', docx: 'Word', markdown: 'Markdown', manual: t('scritta a mano') } as const
 
 /** Avventure già importate in questo browser: si aggiungono alla campagna senza il file */
 export function AdventureLibrary({ onClose, onAttached }: { onClose: () => void; onAttached: (adventureId: string) => void }) {
@@ -30,14 +31,14 @@ export function AdventureLibrary({ onClose, onAttached }: { onClose: () => void;
   async function choose(item: LibraryItem) {
     const doc = await loadAdventure(item.id).catch(() => null)
     if (doc) setChosen(doc)
-    else notify(`Il documento di «${item.title}» non è in questo browser.`, { kind: 'error' })
+    else notify(t('Il documento di «{title}» non è in questo browser.', { title: item.title }), { kind: 'error' })
   }
 
   async function remove(item: LibraryItem) {
     const ok = await confirmDialog({
-      title: item.missing ? `Togliere «${item.title}» dall’elenco?` : `Eliminare «${item.title}» dall’archivio?`,
-      message: item.missing ? 'Il documento non è già più in questo browser.' : 'Il documento viene cancellato da questo browser. Per usarla di nuovo servirà il file originale.',
-      confirmLabel: item.missing ? 'Togli' : 'Elimina',
+      title: item.missing ? t('Togliere «{title}» dall’elenco?', { title: item.title }) : t('Eliminare «{title}» dall’archivio?', { title: item.title }),
+      message: item.missing ? t('Il documento non è già più in questo browser.') : t('Il documento viene cancellato da questo browser. Per usarla di nuovo servirà il file originale.'),
+      confirmLabel: item.missing ? t('Togli') : t('Elimina'),
       danger: !item.missing,
     })
     if (!ok) return
@@ -47,37 +48,37 @@ export function AdventureLibrary({ onClose, onAttached }: { onClose: () => void;
   }
 
   return (
-    <Modal title="Avventure nell’archivio" onClose={onClose} wide>
+    <Modal title={t('Avventure nell’archivio')} onClose={onClose} wide>
       {chosen ? (
         <AttachOptions adventure={chosen} onBack={() => setChosen(null)} onAttached={onAttached} />
       ) : (
         <div className="stack">
-          <small className="muted">Ogni avventura importata resta in questo browser anche quando la togli da una campagna: da qui la aggiungi a quella attiva, con avanzamento e appunti nuovi.</small>
+          <small className="muted">{t('Ogni avventura importata resta in questo browser anche quando la togli da una campagna: da qui la aggiungi a quella attiva, con avanzamento e appunti nuovi.')}</small>
           {error && <div className="callout fear">{error}</div>}
-          {!items && !error && <small role="status">Lettura dell’archivio…</small>}
-          {items?.length === 0 && <Empty>L’archivio è vuoto: le avventure importate compariranno qui.</Empty>}
+          {!items && !error && <small role="status">{t('Lettura dell’archivio…')}</small>}
+          {items?.length === 0 && <Empty>{t('L’archivio è vuoto: le avventure importate compariranno qui.')}</Empty>}
           {items?.map((item) => (
             <article key={item.id} className="panel row between">
               <div className="stack tight">
                 <b>{item.title}</b>
                 <small className="muted">
-                  {ORIGIN_LABEL[item.origin]} · {item.fileName} · importata il {new Date(item.importedAt).toLocaleDateString('it-IT')}
-                  {item.shareable ? '' : ' · resta solo in questo browser'}
+                  {ORIGIN_LABEL[item.origin]} · {t('{fileName} · importata il {date}', { fileName: item.fileName, date: formatDate(item.importedAt) })}
+                  {item.shareable ? '' : t(' · resta solo in questo browser')}
                 </small>
-                <small>{item.campaigns.length ? `Usata in: ${item.campaigns.join(', ')}` : 'Nessuna campagna la usa'}</small>
-                {item.missing && <small className="tag warn">documento non presente in questo browser: reimporta il file</small>}
+                <small>{item.campaigns.length ? t('Usata in: {join}', { join: item.campaigns.join(', ') }) : t('Nessuna campagna la usa')}</small>
+                {item.missing && <small className="tag warn">{t('documento non presente in questo browser: reimporta il file')}</small>}
               </div>
               <span className="row tight">
                 {item.inThisCampaign ? (
-                  <span className="tag ok">In questa campagna</span>
+                  <span className="tag ok">{t('In questa campagna')}</span>
                 ) : (
                   <button className="primary small" disabled={item.missing} onClick={() => void choose(item)}>
-                    Aggiungi a questa campagna…
+                    {t('Aggiungi a questa campagna…')}
                   </button>
                 )}
                 {(item.missing || item.campaigns.length === 0) && (
                   <button className="small ghost" onClick={() => void remove(item)}>
-                    {item.missing ? 'Togli dall’elenco' : 'Elimina dall’archivio'}
+                    {item.missing ? t('Togli dall’elenco') : t('Elimina dall’archivio')}
                   </button>
                 )}
               </span>
@@ -127,8 +128,8 @@ function AttachOptions({ adventure, onBack, onAttached }: { adventure: Adventure
       applyAttachPlan(plan)
       // documenti importati prima della copia delle schede: la si aggiunge ora
       if (!adventure.bestiary && bestiary.adversaries.length + bestiary.environments.length > 0) await saveAdventure({ ...adventure, bestiary }).catch(() => undefined)
-      const extra = [plan.encounters.length && `${plan.encounters.length} scontri preparati`, plan.npcs.length + plan.locations.length && castPlacesLabel(plan.npcs.length, plan.locations.length)].filter(Boolean)
-      notify(`«${adventure.title}» aggiunta alla campagna.${extra.length ? ` ${extra.join('; ')}.` : ''}`, { kind: 'success' })
+      const extra = [plan.encounters.length && t('{v} scontri preparati', { v: plan.encounters.length }), plan.npcs.length + plan.locations.length && castPlacesLabel(plan.npcs.length, plan.locations.length)].filter(Boolean)
+      notify(t('«{title}» aggiunta alla campagna.{v}', { title: adventure.title, v: extra.length ? ` ${extra.join('; ')}.` : '' }), { kind: 'success' })
       onAttached(adventure.id)
     } finally {
       setSaving(false)
@@ -139,39 +140,39 @@ function AttachOptions({ adventure, onBack, onAttached }: { adventure: Adventure
     <div className="stack">
       <h3 style={{ margin: 0 }}>{adventure.title}</h3>
       <label>
-        <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} /> Rendila l’avventura attiva della campagna
+        <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />{' '}{t('Rendila l’avventura attiva della campagna')}
       </label>
       {trackerRules.map((r) => {
-        const t = toolFromRule(r, adventure.title)?.tracker
+        const entry = toolFromRule(r, adventure.title)?.tracker
         return (
           <label key={r.id}>
-            <input type="checkbox" checked={trackers.includes(r.id)} onChange={(e) => setTrackers(e.target.checked ? [...trackers, r.id] : trackers.filter((x) => x !== r.id))} /> Crea il tracciato <b>{t?.name}</b>
+            <input type="checkbox" checked={trackers.includes(r.id)} onChange={(e) => setTrackers(e.target.checked ? [...trackers, r.id] : trackers.filter((x) => x !== r.id))} />{' '}{t('Crea il tracciato')}{' '}<b>{entry?.name}</b>
           </label>
         )
       })}
       {prepared > 0 && (
         <label>
-          <input type="checkbox" checked={encounters} onChange={(e) => setEncounters(e.target.checked)} /> Prepara gli scontri ({prepared}) in “Prepara scontro”
+          <input type="checkbox" checked={encounters} onChange={(e) => setEncounters(e.target.checked)} />{' '}{t('Prepara gli scontri ({prepared}) in “Prepara scontro”', { prepared })}
         </label>
       )}
       {adventure.cast.length + adventure.locations.length > 0 && (
         <label>
-          <input type="checkbox" checked={castAndPlaces} onChange={(e) => setCastAndPlaces(e.target.checked)} /> Porta nella campagna {castPlacesLabel(adventure.cast.length, adventure.locations.length)}
+          <input type="checkbox" checked={castAndPlaces} onChange={(e) => setCastAndPlaces(e.target.checked)} />{' '}{t('Porta nella campagna {castPlacesLabel}', { castPlacesLabel: castPlacesLabel(adventure.cast.length, adventure.locations.length) })}
         </label>
       )}
       {(adventure.factions?.length ?? 0) > 0 && (
         <label>
-          <input type="checkbox" checked={factions} onChange={(e) => setFactions(e.target.checked)} /> Crea le fazioni nella campagna: {adventure.factions!.map((f) => f.name).join(', ')}
+          <input type="checkbox" checked={factions} onChange={(e) => setFactions(e.target.checked)} />{' '}{t('Crea le fazioni nella campagna: {join}', { join: adventure.factions!.map((f) => f.name).join(', ') })}
         </label>
       )}
       <small className="muted">
-        Avversari e ambienti: {bestiary.adversaries.length + bestiary.environments.length} schede nel bestiario
-        {lost > 0 ? `; ${lost} non ci sono più e gli scontri le ignorano` : ''}. I pregenerati si aggiungono dalla scheda «Pregenerati» dell’avventura.
+        {t('Avversari e ambienti: {n} schede nel bestiario', { n: bestiary.adversaries.length + bestiary.environments.length })}
+        {lost > 0 ? t('; {lost} non ci sono più e gli scontri le ignorano', { lost }) : ''}{t('. I pregenerati si aggiungono dalla scheda «Pregenerati» dell’avventura.')}
       </small>
       <div className="row" style={{ justifyContent: 'flex-end' }}>
-        <button onClick={onBack}>Indietro</button>
+        <button onClick={onBack}>{t('Indietro')}</button>
         <button className="primary" disabled={saving} onClick={() => void attach()}>
-          Aggiungi a questa campagna
+          {t('Aggiungi a questa campagna')}
         </button>
       </div>
     </div>

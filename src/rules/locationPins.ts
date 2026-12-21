@@ -1,6 +1,7 @@
 import type { CampaignLocation, MapPin } from '../types.ts'
 import { nameKey } from './compendiumMatch.ts'
 import { blocksText, parseLocationMarkdown, type LocationDoc } from './locations.ts'
+import { t } from '../i18n/i18n.ts'
 
 /**
  * Luoghi sulla mappa della campagna, collegati per nome: il luogo stesso, i suoi punti di
@@ -19,7 +20,7 @@ export interface MappablePlace {
 const shortNote = (text: string, where: string) => {
   const first = text.split('\n\n')[0]?.trim() ?? ''
   const clipped = first.length > 180 ? `${first.slice(0, 177).trimEnd()}…` : first
-  return [clipped, `Luogo: ${where}`].filter(Boolean).join(' — ')
+  return [clipped, t('Luogo: {where}', { where })].filter(Boolean).join(' — ')
 }
 
 export function mappablePlaces(doc: LocationDoc, fallbackName = ''): MappablePlace[] {

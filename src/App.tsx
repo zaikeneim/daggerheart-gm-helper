@@ -32,6 +32,8 @@ import { AppNavigation } from './components/AppNavigation.tsx'
 import { currentNavItem } from './data/appNavigation.ts'
 import { t } from './i18n/i18n.ts'
 import './workspace.css'
+import { TableWorkspace } from './features/table/TableWorkspace.tsx'
+import { useTableUi } from './features/table/actions/tableUi.ts'
 
 export type { View } from './router.ts'
 
@@ -134,6 +136,7 @@ function usePreloadTableViews() {
 const goTo = (next: View) => navigate({ view: next })
 
 export default function App() {
+  const cardsLayout = useTableUi((s) => s.layout === 'cards')
   const route = useRoute()
   const { view } = route
   const setView = goTo
@@ -296,6 +299,7 @@ export default function App() {
             </div>
           </header>
         )}
+        <TableWorkspace view={view} diceOpen={diceOpen && !cardsLayout} onCloseDice={() => setDiceOpen(false)}>
         <ErrorBoundary key={view}>
           <Suspense
             fallback={
@@ -318,9 +322,11 @@ export default function App() {
             {view === 'settings' && (showIcons ? <IconCatalog /> : <SettingsView />)}
           </Suspense>
         </ErrorBoundary>
+        </TableWorkspace>
       </main>
       </div>
       <Suspense fallback={null}>
+        {diceOpen && cardsLayout && <DrawerFocus><DicePanel onClose={() => setDiceOpen(false)} /></DrawerFocus>}
         {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} commands={[
           { id: 'dice', title: t('Tira dadi'), icon: 'dice', terms: ['roll', 'duality'], run: () => setDiceOpen(true) },
           { id: 'rules', title: t('Regole al tavolo'), icon: 'study-rules', terms: ['manuale', 'rules'], run: openRules },
@@ -333,11 +339,6 @@ export default function App() {
           { id: 'import', title: t('Importa un file'), icon: 'import', run: pickImportFile },
           { id: 'new-session', title: t('Inizia nuova sessione'), icon: 'session-session', terms: ['nuova sessione', 'new session', 'archivia'], run: requestNewSession },
         ]} />}
-        {diceOpen && (
-          <DrawerFocus>
-            <DicePanel onClose={() => setDiceOpen(false)} />
-          </DrawerFocus>
-        )}
         {restOpen && <RestModal onClose={() => setRestOpen(false)} />}
         {rulesOpen && (
           <DrawerFocus>

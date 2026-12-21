@@ -41,6 +41,7 @@ import { confirmDialog } from '../ui/dialogStore.ts'
 import { rollCommandProblem, rollCommandStamp } from '../../store/rollCommandGuard.ts'
 import { pcsInPlay } from '../../rules/party.ts'
 import { Icon } from '../ui/Icon.tsx'
+import { sameText, t } from '../../i18n/i18n.ts'
 
 const RestModal = lazy(() => import('../RestModal.tsx').then((m) => ({ default: m.RestModal })))
 
@@ -61,12 +62,12 @@ export function MotherboardPanel() {
     if (log) useStore.getState().addLog('note', log)
     setProblem('')
   }
-  const run = (r: Result, log?: string) => (r.state ? save(r.state, log) : setProblem(r.problem ?? 'Operazione non valida.'))
+  const run = (r: Result, log?: string) => (r.state ? save(r.state, log) : setProblem(r.problem ?? t('Operazione non valida.')))
 
   return (
     <details className="panel stack">
       <summary>
-        <b>Modulo La Scheda Madre</b> · {state.enabled ? 'attivo' : 'disattivato'}
+        <b>{t('Modulo La Scheda Madre')}</b> · {state.enabled ? t('attivo') : t('disattivato')}
       </summary>
       <div className="stack">
         <label>
@@ -76,21 +77,21 @@ export function MotherboardPanel() {
             onChange={async (e) => {
               const enabled = e.target.checked
               const ok = await confirmDialog({
-                title: enabled ? 'Attivare La Scheda Madre?' : 'Disattivare La Scheda Madre?',
+                title: enabled ? t('Attivare La Scheda Madre?') : t('Disattivare La Scheda Madre?'),
                 message: enabled
-                  ? 'Quantum al posto dell’oro, rottami, reliquie e potenziamenti dell’Ikonis per questa campagna. Ogni PG parte con 5 quantum.'
-                  : 'Quantum, rottami e potenziamenti restano conservati e tornano attivando di nuovo il modulo.',
-                confirmLabel: enabled ? 'Attiva modulo' : 'Disattiva modulo',
+                  ? t('Quantum al posto dell’oro, rottami, reliquie e potenziamenti dell’Ikonis per questa campagna. Ogni PG parte con 5 quantum.')
+                  : t('Quantum, rottami e potenziamenti restano conservati e tornano attivando di nuovo il modulo.'),
+                confirmLabel: enabled ? t('Attiva modulo') : t('Disattiva modulo'),
               })
               if (ok) save({ ...current(), enabled })
             }}
           />{' '}
-          Attiva le regole della Scheda Madre per questa campagna
+          {t('Attiva le regole della Scheda Madre per questa campagna')}
         </label>
         {state.enabled && (
           <>
             <p className="muted">
-              L’Ikonis sostituisce le armi primarie e secondarie: è sempre a due mani e con «Vincolato» aggiunge il livello ai tiri di danno; registralo come arma primaria del PG. Nella modifica dell’arma puoi attivare Vincolato automatico, dopo aver escluso il bonus di livello dalla base. Il danno magico si chiama tecnologico. Ogni PG porta una briglia del Reticolo, che serve per le mosse d’interludio. Creare un potenziamento è una mossa d’interludio.
+              {t('L’Ikonis sostituisce le armi primarie e secondarie: è sempre a due mani e con «Vincolato» aggiunge il livello ai tiri di danno; registralo come arma primaria del PG. Nella modifica dell’arma puoi attivare Vincolato automatico, dopo aver escluso il bonus di livello dalla base. Il danno magico si chiama tecnologico. Ogni PG porta una briglia del Reticolo, che serve per le mosse d’interludio. Creare un potenziamento è una mossa d’interludio.')}
             </p>
             <Salvage pcs={pcs} run={run} />
             {pcs.map((pc) => (
@@ -121,17 +122,17 @@ function Salvage({ pcs, run }: { pcs: PC[]; run: (r: Result, log?: string) => vo
   }
   return (
     <section className="card stack">
-      <h3>Recupero dopo lo scontro</h3>
-      <small className="muted">Il GM sceglie quanti dadi per categoria (la tabella guida li propone); ogni giocatore tira i suoi e prende un pezzo per dado.</small>
+      <h3>{t('Recupero dopo lo scontro')}</h3>
+      <small className="muted">{t('Il GM sceglie quanti dadi per categoria (la tabella guida li propone); ogni giocatore tira i suoi e prende un pezzo per dado.')}</small>
       <div className="row tight">
-        <select aria-label="Residui nello scontro" value={share} onChange={(e) => pick(e.target.value as ResidueShare, difficulty)}>
+        <select aria-label={t('Residui nello scontro')} value={share} onChange={(e) => pick(e.target.value as ResidueShare, difficulty)}>
           {(Object.keys(RESIDUE_SHARE) as ResidueShare[]).map((k) => (
             <option key={k} value={k}>
               {RESIDUE_SHARE[k]}
             </option>
           ))}
         </select>
-        <select aria-label="Difficoltà dello scontro" value={difficulty} onChange={(e) => pick(share, e.target.value as SalvageDifficulty)}>
+        <select aria-label={t('Difficoltà dello scontro')} value={difficulty} onChange={(e) => pick(share, e.target.value as SalvageDifficulty)}>
           {(Object.keys(SALVAGE_DIFFICULTY) as SalvageDifficulty[]).map((k) => (
             <option key={k} value={k}>
               {SALVAGE_DIFFICULTY[k]}
@@ -141,7 +142,7 @@ function Salvage({ pcs, run }: { pcs: PC[]; run: (r: Result, log?: string) => vo
         {SCRAP_CATEGORIES.map((c) => (
           <label key={c} className="row tight">
             {SCRAP[c].name} (d{SCRAP[c].die})
-            <input aria-label={`Dadi di ${SCRAP[c].name}`} type="number" min={0} max={10} value={dice[c]} onChange={(e) => setDice({ ...dice, [c]: Math.max(0, Number(e.target.value) || 0) })} style={{ width: '4rem' }} />
+            <input aria-label={t('Dadi di {name}', { name: SCRAP[c].name })} type="number" min={0} max={10} value={dice[c]} onChange={(e) => setDice({ ...dice, [c]: Math.max(0, Number(e.target.value) || 0) })} style={{ width: '4rem' }} />
           </label>
         ))}
       </div>
@@ -151,8 +152,8 @@ function Salvage({ pcs, run }: { pcs: PC[]; run: (r: Result, log?: string) => vo
           {SCRAP_CATEGORIES.filter((c) => dice[c] > 0).map((c) => (
             <input
               key={c}
-              aria-label={`${pc.name}: dadi di ${SCRAP[c].name} tirati al tavolo`}
-              placeholder={`${SCRAP[c].name} al tavolo`}
+              aria-label={t('{name}: dadi di {name2} tirati al tavolo', { name: pc.name, name2: SCRAP[c].name })}
+              placeholder={t('{name} al tavolo', { name: SCRAP[c].name })}
               value={table[`${pc.id}:${c}`] ?? ''}
               onChange={(e) => setTable({ ...table, [`${pc.id}:${c}`]: e.target.value })}
               style={{ width: '9rem' }}
@@ -167,13 +168,13 @@ function Salvage({ pcs, run }: { pcs: PC[]; run: (r: Result, log?: string) => vo
                 return [c, typed ? numbers(typed) : app[c]]
               })) as SalvageRolls
               const typedWrong = SCRAP_CATEGORIES.some((c) => (table[`${pc.id}:${c}`] ?? '').trim() && rolls[c].length !== dice[c])
-              if (typedWrong) return run({ problem: `${pc.name}: scrivi tanti risultati quanti sono i dadi di ogni categoria.` })
+              if (typedWrong) return run({ problem: t('{name}: scrivi tanti risultati quanti sono i dadi di ogni categoria.', { name: pc.name }) })
               const r = applySalvage(current(), pc.id, rolls)
-              run(r, r.gained ? `${pc.name} recupera rottami: ${r.gained.map((g) => g.name).join(', ')}` : undefined)
+              run(r, r.gained ? t('{name} recupera rottami: {v}', { name: pc.name, v: r.gained.map((g) => g.name).join(', ') }) : undefined)
               setTable(Object.fromEntries(Object.entries(table).filter(([k]) => !k.startsWith(`${pc.id}:`))))
             }}
           >
-            Recupera · {pc.name}
+            {t('Recupera · {name}', { name: pc.name })}
           </button>
         </div>
       ))}
@@ -192,45 +193,45 @@ function PcInventory({ pc, state, run }: { pc: PC; state: MotherboardState; run:
   const owned = ALL_SCRAP.filter((s) => (own.scrap[s.id] ?? 0) > 0)
   const isWarrior = pc.classId === 'warrior'
   return (
-    <section className="card stack tight" aria-label={`Scheda Madre di ${pc.name}`}>
+    <section className="card stack tight" aria-label={t('Scheda Madre di {name}', { name: pc.name })}>
       <div className="row between">
         <h3>{pc.name}</h3>
         <span className="row tight">
-          <span className="tag">{own.quantum} quantum ≈ {quantumToGold(own.quantum)}</span>
-          <span className="tag" title="Vincolato: il livello ai tiri di danno dell'Ikonis">Ikonis +{boundDamageBonus(pc.level)} danni</span>
+          <span className="tag">{t('{quantum} quantum ≈ {quantumToGold}', { quantum: own.quantum, quantumToGold: quantumToGold(own.quantum) })}</span>
+          <span className="tag" title={t('Vincolato: il livello ai tiri di danno dell\'Ikonis')}>{t('Ikonis +{boundDamageBonus} danni', { boundDamageBonus: boundDamageBonus(pc.level) })}</span>
         </span>
       </div>
       <div className="row tight">
-        {owned.length === 0 ? <small className="muted">Nessun rottame.</small> : owned.map((s) => (
+        {owned.length === 0 ? <small className="muted">{t('Nessun rottame.')}</small> : owned.map((s) => (
           <span key={s.id} className="tag">
             {s.name} {own.scrap[s.id]}
           </span>
         ))}
         {own.relics.map((r) => (
           <span key={r.id} className="tag">
-            Reliquia: {r.name}{' '}
-            <button className="small ghost" aria-label={`Vendi la reliquia ${r.name} per ${RELIC_VALUE} quantum`} onClick={() => run(sellRelic(current(), pc.id, r.id), `${pc.name} vende la reliquia ${r.name}`)}>
-              vendi
+            {t('Reliquia: {name}', { name: r.name })}{' '}
+            <button className="small ghost" aria-label={t('Vendi la reliquia {name} per {RELIC_VALUE} quantum', { name: r.name, RELIC_VALUE })} onClick={() => run(sellRelic(current(), pc.id, r.id), t('{name} vende la reliquia {name2}', { name: pc.name, name2: r.name }))}>
+              {t('vendi')}
             </button>
           </span>
         ))}
       </div>
       <div className="row tight">
-        <input aria-label={`Nuova reliquia di ${pc.name}`} placeholder="Reliquia dal residuo sconfitto" value={relic} onChange={(e) => setRelic(e.target.value)} />
+        <input aria-label={t('Nuova reliquia di {name}', { name: pc.name })} placeholder={t('Reliquia dal residuo sconfitto')} value={relic} onChange={(e) => setRelic(e.target.value)} />
         <button
           className="small"
           onClick={() => {
-            run(addRelic(current(), pc.id, { id: uid('relic'), name: relic }), `${pc.name} ottiene la reliquia ${relic.trim()}`)
+            run(addRelic(current(), pc.id, { id: uid('relic'), name: relic }), t('{name} ottiene la reliquia {trim}', { name: pc.name, trim: relic.trim() }))
             setRelic('')
           }}
         >
-          Aggiungi reliquia
+          {t('Aggiungi reliquia')}
         </button>
       </div>
       <b>
-        Potenziamenti installati {installed}/{slots} (rango {tierOfLevel(pc.level)})
+        {t('Potenziamenti installati {installed}/{slots} (rango {tierOfLevel}', { installed, slots, tierOfLevel: tierOfLevel(pc.level) })})
       </b>
-      {!!own.upgrades.length && <label><input type="checkbox" checked={interlude} onChange={(e) => setInterlude(e.target.checked)} />Confermo che {pc.name} si trova durante un interludio per scambiare potenziamenti</label>}
+      {!!own.upgrades.length && <label><input type="checkbox" checked={interlude} onChange={(e) => setInterlude(e.target.checked)} />{t('Confermo che {name} si trova durante un interludio per scambiare potenziamenti', { name: pc.name })}</label>}
       {own.upgrades.map((u) => (
         <div key={u.id} className="row tight">
           <label>
@@ -240,34 +241,34 @@ function PcInventory({ pc, state, run }: { pc: PC; state: MotherboardState; run:
           <button
             className="small ghost"
             onClick={async () => {
-              if (await confirmDialog({ title: `Smontare ${u.name}?`, message: 'I materiali spesi tornano nell’inventario del PG.', confirmLabel: 'Smonta' })) run(dismantleUpgrade(current(), pc.id, u.id), `${pc.name} smonta ${u.name}`)
+              if (await confirmDialog({ title: t('Smontare {name}?', { name: u.name }), message: t('I materiali spesi tornano nell’inventario del PG.'), confirmLabel: t('Smonta') })) run(dismantleUpgrade(current(), pc.id, u.id), t('{name} smonta {name2}', { name: pc.name, name2: u.name }))
             }}
           >
-            Smonta
+            {t('Smonta')}
           </button>
         </div>
       ))}
       {state.designs.length > 0 && (
         <div className="row tight">
-          <select aria-label={`Progetto da costruire per ${pc.name}`} value={designId} onChange={(e) => setDesignId(e.target.value)}>
-            <option value="">Progetto…</option>
+          <select aria-label={t('Progetto da costruire per {name}', { name: pc.name })} value={designId} onChange={(e) => setDesignId(e.target.value)}>
+            <option value="">{t('Progetto…')}</option>
             {state.designs.map((d) => (
               <option key={d.id} value={d.id}>
-                {d.name} · rango {d.tier} · {formatCost(d.cost, d.relics)}
+                {t('{name} · rango {tier}', { name: d.name, tier: d.tier })} · {formatCost(d.cost, d.relics)}
               </option>
             ))}
           </select>
-          <button className="small" disabled={!designId} onClick={() => { const s = useStore.getState(); if (!pcsInPlay(s.pcs, s.campaign).some((p) => p.id === pc.id)) return run({ problem: 'Il PG deve appartenere al gruppo in gioco per creare durante il riposo.' }); setCrafting(true) }}>
-            Crea (mossa d’interludio)
+          <button className="small" disabled={!designId} onClick={() => { const s = useStore.getState(); if (!pcsInPlay(s.pcs, s.campaign).some((p) => p.id === pc.id)) return run({ problem: t('Il PG deve appartenere al gruppo in gioco per creare durante il riposo.') }); setCrafting(true) }}>
+            {t('Crea (mossa d’interludio)')}
           </button>
           {isWarrior && !own.upgrades.some((u) => u.note.includes('Addestramento Ikonis')) && (
-            <button className="small ghost" disabled={!designId} onClick={() => run(grantStartingUpgrade(current(), pc, designId, uid('upgrade')), `${pc.name}: potenziamento iniziale dell’Addestramento Ikonis`)}>
-              Potenziamento iniziale del Guerriero
+            <button className="small ghost" disabled={!designId} onClick={() => run(grantStartingUpgrade(current(), pc, designId, uid('upgrade')), t('{name}: potenziamento iniziale dell’Addestramento Ikonis', { name: pc.name }))}>
+              {t('Potenziamento iniziale del Guerriero')}
             </button>
           )}
         </div>
       )}
-      {crafting && <Suspense fallback={<p>Apertura riposo…</p>}><RestModal initialCraft={{ pcId: pc.id, designId }} onClose={() => setCrafting(false)} /></Suspense>}
+      {crafting && <Suspense fallback={<p>{t('Apertura riposo…')}</p>}><RestModal initialCraft={{ pcId: pc.id, designId }} onClose={() => setCrafting(false)} /></Suspense>}
     </section>
   )
 }
@@ -280,9 +281,9 @@ function Shop({ pcs, state, run, save }: { pcs: PC[]; state: MotherboardState; r
   const who = pcs.find((p) => p.id === pcId)
   return (
     <section className="card stack">
-      <h3>Baracca dei rottami</h3>
-      <button className="small" onClick={() => save({ ...current(), shop: rollShopStock() }, 'Baracca dei rottami: nuove scorte del giorno')}>
-        Tira le scorte di oggi
+      <h3>{t('Baracca dei rottami')}</h3>
+      <button className="small" onClick={() => save({ ...current(), shop: rollShopStock() }, t('Baracca dei rottami: nuove scorte del giorno'))}>
+        {t('Tira le scorte di oggi')}
       </button>
       {state.shop && (
         <div className="row tight">
@@ -294,29 +295,29 @@ function Shop({ pcs, state, run, save }: { pcs: PC[]; state: MotherboardState; r
         </div>
       )}
       <div className="row tight">
-        <select aria-label="PG alla baracca" value={pcId} onChange={(e) => setPcId(e.target.value)}>
+        <select aria-label={t('PG alla baracca')} value={pcId} onChange={(e) => setPcId(e.target.value)}>
           {pcs.map((p) => (
             <option key={p.id} value={p.id}>
               {p.name}
             </option>
           ))}
         </select>
-        <select aria-label="Rottame" value={scrapId} onChange={(e) => setScrapId(e.target.value)}>
+        <select aria-label={t('Rottame')} value={scrapId} onChange={(e) => setScrapId(e.target.value)}>
           {ALL_SCRAP.map((s) => (
             <option key={s.id} value={s.id}>
-              {s.name} · {s.value} quantum
+              {s.name} · {t('{value} quantum', { value: s.value })}
             </option>
           ))}
         </select>
-        <input aria-label="Quantità" type="number" min={1} max={99} value={qty} onChange={(e) => setQty(Math.max(1, Number(e.target.value) || 1))} style={{ width: '4rem' }} />
-        <button className="small" disabled={!who} onClick={() => run(tradeScrap(current(), pcId, scrapId, qty), `${who?.name} compra ${qty} ${item?.name}`)}>
-          Compra
+        <input aria-label={t('Quantità')} type="number" min={1} max={99} value={qty} onChange={(e) => setQty(Math.max(1, Number(e.target.value) || 1))} style={{ width: '4rem' }} />
+        <button className="small" disabled={!who} onClick={() => run(tradeScrap(current(), pcId, scrapId, qty), t('{name} compra {qty} {name2}', { name: who?.name, qty, name2: item?.name }))}>
+          {t('Compra')}
         </button>
-        <button className="small" disabled={!who} onClick={() => run(tradeScrap(current(), pcId, scrapId, -qty), `${who?.name} vende ${qty} ${item?.name}`)}>
-          Vendi
+        <button className="small" disabled={!who} onClick={() => run(tradeScrap(current(), pcId, scrapId, -qty), t('{name} vende {qty} {name2}', { name: who?.name, qty, name2: item?.name }))}>
+          {t('Vendi')}
         </button>
       </div>
-      <small className="muted">Ogni pezzo vale il suo numero della tabella, in acquisto come in vendita; una reliquia vale {RELIC_VALUE}.</small>
+      <small className="muted">{t('Ogni pezzo vale il suo numero della tabella, in acquisto come in vendita; una reliquia vale {RELIC_VALUE}', { RELIC_VALUE })}.</small>
     </section>
   )
 }
@@ -328,41 +329,41 @@ function Designs({ state, save, setProblem }: { state: MotherboardState; save: (
   const [note, setNote] = useState('')
   return (
     <section className="card stack">
-      <h3>Progetti di potenziamento</h3>
-      <small className="muted">Scritti dal GM (anche quelli del modulo cartaceo, con parole vostre). Il rango è la precompilazione dei potenziamenti base.</small>
-      <input aria-label="Nome del progetto" placeholder="Nome" value={name} onChange={(e) => setName(e.target.value)} />
+      <h3>{t('Progetti di potenziamento')}</h3>
+      <small className="muted">{t('Scritti dal GM (anche quelli del modulo cartaceo, con parole vostre). Il rango è la precompilazione dei potenziamenti base.')}</small>
+      <input aria-label={t('Nome del progetto')} placeholder={t('Nome')} value={name} onChange={(e) => setName(e.target.value)} />
       <div className="row tight">
-        <select aria-label="Rango minimo" value={tier} onChange={(e) => setTier(Number(e.target.value) as Tier)}>
-          {[1, 2, 3, 4].map((t) => (
-            <option key={t} value={t}>
-              Rango {t}
+        <select aria-label={t('Rango minimo')} value={tier} onChange={(e) => setTier(Number(e.target.value) as Tier)}>
+          {[1, 2, 3, 4].map((entry) => (
+            <option key={entry} value={entry}>
+              {t('Rango {t}', { t: entry })}
             </option>
           ))}
         </select>
-        <input aria-label="Costo in rottami" placeholder="Bobina 2, Argento 1, Reliquia 1" value={cost} onChange={(e) => setCost(e.target.value)} className="grow" />
+        <input aria-label={t('Costo in rottami')} placeholder={t('Bobina 2, Argento 1, Reliquia 1')} value={cost} onChange={(e) => setCost(e.target.value)} className="grow" />
       </div>
-      <input aria-label="Effetto in breve" placeholder="Effetto in breve (caratteristica dell'arma)" value={note} onChange={(e) => setNote(e.target.value)} />
+      <input aria-label={t('Effetto in breve')} placeholder={t('Effetto in breve (caratteristica dell\'arma)')} value={note} onChange={(e) => setNote(e.target.value)} />
       <button
         className="small"
         onClick={() => {
           const parsed = parseCost(cost)
-          if (!name.trim()) return setProblem('Dai un nome al progetto.')
-          if (!parsed.cost) return setProblem(parsed.problem ?? 'Costo non valido.')
+          if (!name.trim()) return setProblem(t('Dai un nome al progetto.'))
+          if (!parsed.cost) return setProblem(parsed.problem ?? t('Costo non valido.'))
           save({ ...current(), designs: [...current().designs, { id: uid('design'), name: name.trim(), tier, cost: parsed.cost, relics: parsed.relics ?? 0, note: note.trim() }] })
           setName('')
           setCost('')
           setNote('')
         }}
       >
-        Aggiungi progetto
+        {t('Aggiungi progetto')}
       </button>
       {state.designs.map((d) => (
         <div key={d.id} className="row between">
           <span>
-            <b>{d.name}</b> · rango {d.tier} · {formatCost(d.cost, d.relics)}
+            <b>{d.name}</b>{' '}{t('· rango {tier}', { tier: d.tier })} · {formatCost(d.cost, d.relics)}
             {d.note && <small className="muted"> · {d.note}</small>}
           </span>
-          <button className="small ghost" aria-label={`Elimina il progetto ${d.name}`} onClick={() => save({ ...current(), designs: current().designs.filter((x) => x.id !== d.id) })}>
+          <button className="small ghost" aria-label={t('Elimina il progetto {name}', { name: d.name })} onClick={() => save({ ...current(), designs: current().designs.filter((x) => x.id !== d.id) })}>
             <Icon name="close" />
           </button>
         </div>
@@ -373,47 +374,47 @@ function Designs({ state, save, setProblem }: { state: MotherboardState; save: (
 
 /** Regola opzionale per i compagni residui: usa il tracciato per PG creato dal modello di campagna */
 function Corruption({ pcs }: { pcs: PC[] }) {
-  const tracker = useStore((s) => s.campaign.trackers.find((t) => t.name === CORRUPTION_TRACKER && t.perPc))
+  const tracker = useStore((s) => s.campaign.trackers.find((entry) => sameText(entry.name, CORRUPTION_TRACKER) && entry.perPc))
   const [fearDie, setFearDie] = useState<Record<string, string>>({})
   const [warning, setWarning] = useState('')
   const rangers = pcs.filter((p) => p.companion)
   if (!tracker || rangers.length === 0) return null
   const apply = (pc: PC, delta: number, log: string) => {
     const s = useStore.getState()
-    const fresh = s.campaign.trackers.find((t) => t.id === tracker.id)
+    const fresh = s.campaign.trackers.find((entry) => entry.id === tracker.id)
     if (!fresh) return
     const r = adjustCorruption(fresh, pc.id, delta)
-    s.setCampaign({ trackers: s.campaign.trackers.map((t) => (t.id === fresh.id ? r.tracker : t)) })
+    s.setCampaign({ trackers: s.campaign.trackers.map((entry) => (entry.id === fresh.id ? r.tracker : entry)) })
     s.addLog('note', log)
-    setWarning(r.lost ? `${pc.name}: ultima casella di Corruzione. Il residuo diventa violento e non si comanda né si ripara più: nuovo compagno con due nuove Esperienze e le stesse opzioni d’avanzamento.` : '')
+    setWarning(r.lost ? t('{name}: ultima casella di Corruzione. Il residuo diventa violento e non si comanda né si ripara più: nuovo compagno con due nuove Esperienze e le stesse opzioni d’avanzamento.', { name: pc.name }) : '')
   }
   return (
     <section className="card stack">
-      <h3>Compagno residuo · Corruzione</h3>
-      <small className="muted">A inizio interludio il ranger tira il Dado Paura: con 1 segna Corruzione. Un tecnomante può ripararne 1d4. Il massimo è quello del tracciato negli Strumenti.</small>
+      <h3>{t('Compagno residuo · Corruzione')}</h3>
+      <small className="muted">{t('A inizio interludio il ranger tira il Dado Paura: con 1 segna Corruzione. Un tecnomante può ripararne 1d4. Il massimo è quello del tracciato negli Strumenti.')}</small>
       {rangers.map((pc) => (
         <div key={pc.id} className="row tight">
           <b>{pc.name}</b>
           <span className="tag">
             {tracker.pcValues[pc.id] ?? 0}
-            {tracker.max !== null ? `/${tracker.max}` : ''}
+            {tracker.max !== null ? t('/{max}', { max: tracker.max }) : ''}
           </span>
-          <input aria-label={`Dado Paura di ${pc.name} tirato al tavolo`} type="number" min={1} max={12} placeholder="d12" value={fearDie[pc.id] ?? ''} onChange={(e) => setFearDie({ ...fearDie, [pc.id]: e.target.value })} style={{ width: '5rem' }} />
+          <input aria-label={t('Dado Paura di {name} tirato al tavolo', { name: pc.name })} type="number" min={1} max={12} placeholder="d12" value={fearDie[pc.id] ?? ''} onChange={(e) => setFearDie({ ...fearDie, [pc.id]: e.target.value })} style={{ width: '5rem' }} />
           <button
             className="small"
             onClick={() => {
               const typed = Number(fearDie[pc.id])
               const value = fearDie[pc.id] ? typed : rollDie(12)
-              if (!Number.isInteger(value) || value < 1 || value > 12) return setWarning('Il Dado Paura va da 1 a 12.')
+              if (!Number.isInteger(value) || value < 1 || value > 12) return setWarning(t('Il Dado Paura va da 1 a 12.'))
               setFearDie({ ...fearDie, [pc.id]: '' })
-              if (corruptionMarks(value)) apply(pc, 1, `${pc.name}: Dado Paura ${value} a inizio interludio, il compagno segna Corruzione`)
-              else setWarning(`${pc.name}: Dado Paura ${value}, nessuna Corruzione.`)
+              if (corruptionMarks(value)) apply(pc, 1, t('{name}: Dado Paura {value} a inizio interludio, il compagno segna Corruzione', { name: pc.name, value }))
+              else setWarning(t('{name}: Dado Paura {value}, nessuna Corruzione.', { name: pc.name, value }))
             }}
           >
-            Inizio interludio
+            {t('Inizio interludio')}
           </button>
-          <button className="small ghost" onClick={() => { const n = rollDie(4); apply(pc, -n, `${pc.name}: riparazione tecnomantica del compagno, −${n} Corruzione`) }}>
-            Riparazione (−1d4)
+          <button className="small ghost" onClick={() => { const n = rollDie(4); apply(pc, -n, t('{name}: riparazione tecnomantica del compagno, −{n} Corruzione', { name: pc.name, n })) }}>
+            {t('Riparazione (−1d4)')}
           </button>
         </div>
       ))}

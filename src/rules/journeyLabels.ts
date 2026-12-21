@@ -1,7 +1,8 @@
 import type { JourneyGenerationTable } from './journeyGeneration.ts'
+import { t } from '../i18n/i18n.ts'
 
 export const JOURNEY_GENERATION_LABELS: Record<JourneyGenerationTable, string> = {
-  habitat: 'Habitat', regionSize: 'Dimensioni della regione', encounters: 'Incontro', terrain: 'Terreno e giorni', rumors: 'Voce',
-  trade: 'Commercio', peculiarities: 'Particolarità', crises: 'Crisi', motivations: 'Motivazione', politics: 'Governo',
-  size: 'Dimensioni del santuario', population: 'Popolazione', names: 'Nome del santuario',
+  habitat: t('Habitat'), regionSize: t('Dimensioni della regione'), encounters: t('Incontro'), terrain: t('Terreno e giorni'), rumors: t('Voce'),
+  trade: t('Commercio'), peculiarities: t('Particolarità'), crises: t('Crisi'), motivations: t('Motivazione'), politics: t('Governo'),
+  size: t('Dimensioni del santuario'), population: t('Popolazione'), names: t('Nome del santuario'),
 }

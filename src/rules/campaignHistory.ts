@@ -1,4 +1,5 @@
 import type { CampaignHistoryEntry, HistoryAttachment, PlayerScreenSettings } from '../types.ts'
+import { t } from '../i18n/i18n.ts'
 
 /** Allegati utilizzabili: dati importati malformati non bloccano Storico, backup o pulizia. */
 export function historyAttachments(entry: { attachments?: unknown } | null | undefined): HistoryAttachment[] {
@@ -25,7 +26,7 @@ function foldHistorySearch(text: string) {
 export function matchesHistory(entry: CampaignHistoryEntry, query: string, selectedTags: string[]): boolean {
   const tags = entry.tags ?? []
   if (!selectedTags.every((tag) => tags.includes(tag))) return false
-  const text = foldHistorySearch([`sessione ${entry.session}`, entry.title, entry.playerRecap, entry.gmNotes, ...tags].join('\n'))
+  const text = foldHistorySearch([t('sessione {session}', { session: entry.session }), entry.title, entry.playerRecap, entry.gmNotes, ...tags].join('\n'))
   return foldHistorySearch(query.trim()).split(/\s+/).every((word) => text.includes(word))
 }
 

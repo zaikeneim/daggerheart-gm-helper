@@ -9,7 +9,7 @@ import { recordHfIncomingDamage } from '../rules/witchWarlock.ts'
 import { endEyeOfStorm, fireproof } from '../rules/hfHeritage.ts'
 import { hfOf, pcTrackerValue } from '../rules/hopeFear.ts'
 import { hopeMax, PERSIST_KEY, useStore } from '../store/useStore.ts'
-import { readPersistedRaw } from '../store/layeredStorage.ts'
+import { readPersistedFields } from '../store/layeredStorage.ts'
 import type { PC, PcDomainCard, Weapon } from '../types.ts'
 import { rangeLabel, signed } from '../utils.ts'
 import { rangeWithGrid } from '../rules/variants.ts'
@@ -41,9 +41,10 @@ import { Icon } from './ui/Icon.tsx'
 import { isGameIconName, domainIconName } from './ui/gameGlyphs.ts'
 import { cardTypeLabel, classLabel } from '../i18n/labels.ts'
 import { t } from '../i18n/i18n.ts'
+import { ResolutionSurface } from '../features/table/components/ResolutionSurface.tsx'
 
-export function PcQuickCard({ pc, compact, onDeathMove }: { pc: PC; compact?: boolean; onDeathMove?: (pc: PC) => void }) {
-  const { markPc, togglePcCondition, updatePc } = useStore()
+export function PcQuickCard({ pc, compact, onDeathMove, onAttack, onAbilities }: { pc: PC; compact?: boolean; onDeathMove?: (pc: PC) => void; onAttack?: (weaponSlot: 'primary' | 'secondary' | 'beastform') => void; onAbilities?: (cardId?: string) => void }) {
+  const { markPc, togglePcCondition, updatePc } = useStore.getState()
   const [damageOpen, setDamageOpen] = useState(false)
   const [deathOpen, setDeathOpen] = useState(false)
   const [cardOpen, setCardOpen] = useState<string | null>(null)
@@ -68,6 +69,7 @@ export function PcQuickCard({ pc, compact, onDeathMove }: { pc: PC; compact?: bo
 
   return (
     <div className={`card pc-quick-card ${pc.dead ? 'defeated' : ''}`}>
+      {onAttack && <div className="row tight">{pc.beastform ? <button onClick={() => onAttack('beastform')}>{t('Attacca')} · {pc.beastform.name}</button> : <>{pc.primaryWeapon && <button onClick={() => onAttack('primary')}>{t('Attacca')} · {pc.primaryWeapon.name}</button>}{pc.secondaryWeapon && <button onClick={() => onAttack('secondary')}>{t('Attacca')} · {pc.secondaryWeapon.name}</button>}</>}</div>}
       <div className="card-title">
         <span className="pc-class-seal"><Icon name={isGameIconName(classIcon) ? classIcon : 'flag'} /></span>
         <div className="pc-quick-identity">
@@ -153,15 +155,14 @@ export function PcQuickCard({ pc, compact, onDeathMove }: { pc: PC; compact?: bo
       {loadout.length > 0 && (
         <div className="row tight">
           {loadout.map((d) => (
-            <button key={d.id} className={`small ${d.exhausted ? 'ghost' : ''}`} style={d.exhausted ? { textDecoration: 'line-through' } : undefined} onClick={() => setCardOpen(d.id)}>
+            <button key={d.id} className={`small ${d.exhausted ? 'ghost' : ''}`} style={d.exhausted ? { textDecoration: 'line-through' } : undefined} onClick={() => onAbilities ? onAbilities(d.id) : setCardOpen(d.id)}>
               <Icon name={domainIconName(d.card.domain)} /> {d.card.name}
               {d.tokens ? t(' ({tokens})', { tokens: d.tokens }) : ''}
             </button>
           ))}
         </div>
       )}
-      <ExpansionQuick pc={pc} />
-      <ClassQuick pc={pc} />
+      {onAbilities ? <button onClick={() => onAbilities()}>{t('Abilità')}</button> : <><ExpansionQuick pc={pc} /><ClassQuick pc={pc} /></>}
       <EffectsPanel pc={pc} compact />
       {pcTrackers.length > 0 && (
         <div className="row tight">
@@ -232,6 +233,8 @@ export function PcDamageModal({
   attackMelee = false,
   attackDreadWithering,
   onApplied,
+  inline = false,
+  attackEventId,
 }: {
   pc: PC
   onClose: () => void
@@ -247,9 +250,14 @@ export function PcDamageModal({
   attackMelee?: boolean
   attackDreadWithering?: IncomingDamageRequest['dreadWithering']
   onApplied?: () => void
+  inline?: boolean
+  attackEventId?: string
 }) {
-  const { settings, pcs, combat, campaign } = useStore()
-  const [eventId] = useState(() => uid('incoming'))
+  const settings = useStore((s) => s.settings)
+  const pcs = useStore((s) => s.pcs)
+  const combat = useStore((s) => s.combat)
+  const campaign = useStore((s) => s.campaign)
+  const [eventId] = useState(() => attackEventId ?? uid('incoming'))
   const [signature] = useState(() => JSON.stringify({ pcs, combat }))
   const [commandStamp] = useState(rollCommandStamp)
   const [protection, setProtection] = useState<DamageProtection>({})
@@ -273,7 +281,7 @@ export function PcDamageModal({
   const stats = pcStats(recipient)
   const armorScore = stats.armorScore
   const armorCompatible = armorAllowsReduction(recipient.armor, damageType)
-  const [useArmor, setUseArmor] = useState(pc.armorMarked < armorScore)
+  const [useArmor, setUseArmor] = useState(!inline && pc.armorMarked < armorScore)
   const [direct, setDirect] = useState(false)
   const [resistance, setResistance] = useState<Resistance>(ghost && initialDamageType === 'phy' ? 'resistant' : 'none')
   const canWolf = recipient.id === pc.id && hf.transformation === 'werewolf' && !hf.wolfForm
@@ -298,6 +306,10 @@ export function PcDamageModal({
   const linedOffered = !direct && r.severityBeforeArmor === 'minor' && hfArmorProperty(recipient.armor) === 'lined'
   function apply() {
     const fresh = useStore.getState()
+    if (inline) {
+      const changed = rollCommandProblem(commandStamp)
+      if (changed) return setPaymentProblem(changed)
+    }
     if (linedOffered && linedCancel) {
       const error = runDomainAction((s) => {
         const target = s.pcs.find((p) => p.id === recipient.id)
@@ -336,11 +348,11 @@ export function PcDamageModal({
   }
 
   return (
-    <Modal title={t('Danni a {name}', { name: pc.name })} onClose={onClose}>
+    <ResolutionSurface inline={inline} title={t('Danni a {name}', { name: pc.name })} onClose={onClose}>
       <div className="row">
         <label>
           {t('Danno')}
-          <input type="number" autoFocus value={input} onChange={(e) => setInput(e.target.value === '' ? '' : parseInt(e.target.value, 10) || 0)} onKeyDown={(e) => e.key === 'Enter' && apply()} />
+          <input type="number" autoFocus value={input} onChange={(e) => setInput(e.target.value === '' ? '' : inline ? Number(e.target.value) : parseInt(e.target.value, 10) || 0)} onKeyDown={(e) => !inline && e.key === 'Enter' && apply()} />
         </label>
         <span className="muted">
           {t('Soglie {major}', { major: th.major })} / {th.severe}
@@ -443,7 +455,7 @@ export function PcDamageModal({
         </button>
         <button onClick={onClose}>{t('Annulla')}</button>
       </div>
-    </Modal>
+    </ResolutionSurface>
   )
 }
 
@@ -464,8 +476,10 @@ export function DeathMoveModal({ pc, onClose }: { pc: PC; onClose: () => void })
     const stale = rollCommandProblem(expected)
     if (stale) return stale
     try {
-      const saved = JSON.parse(readPersistedRaw(PERSIST_KEY)).state
-      if (!!useStore.getState().settings.nonLethal !== deathNonLethal || !!saved.settings?.nonLethal !== deathNonLethal) return t('Le regole della campagna sono cambiate. Riapri la mossa di morte.')
+      const saved = readPersistedFields(PERSIST_KEY, ['settings'])
+      if (!saved) return t('Salvataggio non leggibile: nessuna mossa di morte applicata.')
+      const settings = saved.settings as { nonLethal?: boolean } | undefined
+      if (!!useStore.getState().settings.nonLethal !== deathNonLethal || !!settings?.nonLethal !== deathNonLethal) return t('Le regole della campagna sono cambiate. Riapri la mossa di morte.')
     } catch { return t('Salvataggio non leggibile: nessuna mossa di morte applicata.') }
     if (useStore.getState().pcs.find((p) => p.id === pc.id)?.permanentDeparture !== undefined) return t('Questo PG ha già lasciato definitivamente il gruppo.')
     return null

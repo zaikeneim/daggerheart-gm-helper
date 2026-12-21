@@ -7,7 +7,6 @@ import { cooperationBurdenIds, cooperativeAttackers, cooperativeDamageForTarget,
 import { classUses } from '../rules/classActions.ts'
 import { outcomeOf, type DamageRoll, type DualityResult } from '../rules/dice.ts'
 import { dynamicTicks, tickCountdown } from '../rules/countdown.ts'
-import { Modal } from './common.tsx'
 import { usePcsInPlay } from './usePcsInPlay.ts'
 import { LOG_LIMIT, uid, useStore } from '../store/useStore.ts'
 import { pcsInPlay } from '../rules/party.ts'
@@ -23,9 +22,10 @@ import { CooperativeAfterRollOptions } from './pc/CooperativeAfterRollOptions.ts
 import type { CooperativeAdjustments } from '../rules/cooperativeResources.ts'
 import { outcomeLabel } from '../i18n/labels.ts'
 import { t } from '../i18n/i18n.ts'
+import { ResolutionSurface } from '../features/table/components/ResolutionSurface.tsx'
 
 const actor = (id: string): CooperativeActor => ({ id, trait: 'agility', modifier: 0, advantage: 0, disadvantage: 0, tactician: false })
-export function CooperationDialog({ onClose }: { onClose: () => void }) {
+export function CooperationDialog({ onClose, inline = false }: { onClose: () => void; inline?: boolean }) {
   const pcs = usePcsInPlay()
   const [mode, setMode] = useState<CooperationMode>('help')
   const [actors, setActors] = useState<CooperativeActor[]>(pcs.slice(0, 2).map((p) => actor(p.id)))
@@ -116,7 +116,7 @@ export function CooperationDialog({ onClose }: { onClose: () => void }) {
     setMoments({ ...moments, [id]: result.context }); setContributions(next); setDamage(next.reduce((sum, c) => sum + c.total, 0)); setCommandStamp(rollCommandStamp())
     return null
   }
-  return <Modal title={t('Cooperazione al tavolo')} onClose={onClose} wide>
+  return <ResolutionSurface inline={inline} title={t('Cooperazione al tavolo')} onClose={onClose} wide>
     <p className="muted">{t('Aiuto: paga chi aiuta, si tiene il dado di vantaggio più alto. Gruppo: reazioni degli alleati, poi tiro del leader. Combinato: scegliete un solo esito completo per entrambi.')}</p>
     <fieldset disabled={done} className="stack">
       <label>{t('Modalità')}<select aria-label={t('Modalità')} value={mode} onChange={(e) => { setMode(e.target.value as CooperationMode); setActors(actors.map((a) => ({ ...a, tactician: false, useMasteryBonus: false, victoryKey: undefined, euphoriaWeapon: undefined, quickFire: undefined, colossusTargetId: undefined, sixShotsWeaponId: undefined, lineOfSightWeaponId: undefined, pairedWeaponId: undefined }))); reset() }}><option value="help">{t('Aiutare un alleato')}</option><option value="group">{t('Tiro di Gruppo')}</option><option value="tag">{t('Tiro Combinato')}</option></select></label>
@@ -185,5 +185,5 @@ export function CooperationDialog({ onClose }: { onClose: () => void }) {
       {momentFor && (() => { const owner = pcs.find((p) => p.id === momentFor), context = momentContext(momentFor); return owner && context && <AttackMomentDialog pc={owner} combat={combat} context={context} allowed={COOPERATIVE_MOMENTS} onUse={(request) => applyMoment(momentFor, request)} onClose={() => setMomentFor('')} /> })()}
     </section>}
     {problem && <p role="alert">{problem}</p>}
-  </Modal>
+  </ResolutionSurface>
 }

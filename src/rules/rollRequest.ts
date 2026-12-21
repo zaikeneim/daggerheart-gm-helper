@@ -1,6 +1,6 @@
 /** Richiesta di tiro sullo schermo giocatori: testo da mostrare e chiusura quando il tiro arriva */
 import type { RollRequest } from '../types.ts'
-import { TRAIT_NAME } from './constants.ts'
+import { traitLabel } from '../i18n/labels.ts'
 import { t } from '../i18n/i18n.ts'
 
 export const ADVANTAGE_LABEL: Record<RollRequest['advantage'], string> = { none: '', advantage: t('con vantaggio'), disadvantage: t('con svantaggio') }
@@ -8,12 +8,12 @@ export const ADVANTAGE_LABEL: Record<RollRequest['advantage'], string> = { none:
 /** «Tiro di reazione di Agilità», «Tiro d'azione» */
 export function requestTitle(req: Pick<RollRequest, 'trait' | 'reaction'>): string {
   const kind = req.reaction ? t('Tiro di reazione') : t('Tiro')
-  return req.trait ? `${kind} di ${TRAIT_NAME[req.trait]}` : req.reaction ? kind : t('Tiro d’azione')
+  return req.trait ? t('{kind} di {trait}', { kind, trait: traitLabel(req.trait) }) : req.reaction ? kind : t('Tiro d’azione')
 }
 
 /** Riga per i giocatori: chi tira, vantaggio, Difficoltà se il GM la mostra */
 export function requestDetails(req: RollRequest): string[] {
-  return [ADVANTAGE_LABEL[req.advantage], req.difficulty !== null && req.showDifficulty ? t('Difficoltà {difficulty}', { difficulty: req.difficulty }) : req.difficulty !== null ? t('Difficoltà nascosta') : ''].filter(Boolean)
+  return [t(ADVANTAGE_LABEL[req.advantage]), req.difficulty !== null && req.showDifficulty ? t('Difficoltà {difficulty}', { difficulty: req.difficulty }) : req.difficulty !== null ? t('Difficoltà nascosta') : ''].filter(Boolean)
 }
 
 /**

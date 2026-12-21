@@ -1,5 +1,6 @@
 import type { Countdown, Faction } from '../types.ts'
 import { tickCountdown } from './countdown.ts'
+import { t } from '../i18n/i18n.ts'
 
 /**
  * «Cinque Stendardi in Fiamme», conti alla rovescia degli obiettivi (Manuale Base, cap. 5, pp. 274–275 stampate): ogni
@@ -38,15 +39,15 @@ export function nationsInPlay(factions: Faction[], countdowns: Countdown[]): Fac
 }
 
 export function objectiveProblem(nation: string, kind: 'main' | 'secondary', steps: number, text: string, countdowns: Countdown[]): string | null {
-  if (!nation.trim()) return 'Scegli la nazione.'
-  if (!text.trim()) return 'Descrivi l’obiettivo.'
+  if (!nation.trim()) return t('Scegli la nazione.')
+  if (!text.trim()) return t('Descrivi l’obiettivo.')
   const active = nationObjectives(nation, countdowns).filter(isActive)
   if (kind === 'main') {
-    if (steps !== MAIN_STEPS) return `Un obiettivo principale ha ${MAIN_STEPS} passi.`
-    if (active.some((cd) => objectiveKind(cd) === 'main')) return `${nation} ha già un obiettivo principale in corso.`
+    if (steps !== MAIN_STEPS) return t('Un obiettivo principale ha {MAIN_STEPS} passi.', { MAIN_STEPS })
+    if (active.some((cd) => objectiveKind(cd) === 'main')) return t('{nation} ha già un obiettivo principale in corso.', { nation })
   } else {
-    if (!Number.isInteger(steps) || steps < SECONDARY_STEPS.min || steps > SECONDARY_STEPS.max) return `Un obiettivo secondario ha da ${SECONDARY_STEPS.min} a ${SECONDARY_STEPS.max} passi.`
-    if (active.filter((cd) => objectiveKind(cd) === 'secondary').length >= MAX_SECONDARY) return `${nation} ha già ${MAX_SECONDARY} obiettivi secondari in corso.`
+    if (!Number.isInteger(steps) || steps < SECONDARY_STEPS.min || steps > SECONDARY_STEPS.max) return t('Un obiettivo secondario ha da {min} a {max} passi.', { min: SECONDARY_STEPS.min, max: SECONDARY_STEPS.max })
+    if (active.filter((cd) => objectiveKind(cd) === 'secondary').length >= MAX_SECONDARY) return t('{nation} ha già {MAX_SECONDARY} obiettivi secondari in corso.', { nation, MAX_SECONDARY })
   }
   return null
 }
@@ -54,13 +55,13 @@ export function objectiveProblem(nation: string, kind: 'main' | 'secondary', ste
 export function newObjective(nation: string, kind: 'main' | 'secondary', steps: number, text: string): Omit<Countdown, 'id' | 'triggeredTimes'> {
   const what = text.trim()
   return {
-    name: `${nation.trim()}: obiettivo ${kind === 'main' ? 'principale' : 'secondario'} — ${what}`,
+    name: t('{trim}: obiettivo {kind} — {what}', { trim: nation.trim(), kind: kind === 'main' ? t('principale') : t('secondario'), what }),
     start: steps,
     current: steps,
     mode: 'standard',
     kind: 'normal',
     longTerm: false,
-    trigger: `${nation.trim()} raggiunge: ${what}`,
+    trigger: t('{trim} raggiunge: {what}', { trim: nation.trim(), what }),
     beats: {},
   }
 }
@@ -76,13 +77,13 @@ export interface WeekResult {
 /** Una settimana in gioco: al massimo un conto per nazione, solo conti della nazione ancora in corso */
 export function advanceWeek(countdowns: Countdown[], choices: Record<string, string | null>): WeekResult {
   const picked = Object.entries(choices).filter((entry): entry is [string, string] => !!entry[1])
-  if (!picked.length) return { problem: 'Scegli almeno un conto da far avanzare.' }
+  if (!picked.length) return { problem: t('Scegli almeno un conto da far avanzare.') }
   const ids = new Set<string>()
   for (const [nation, id] of picked) {
     const cd = countdowns.find((c) => c.id === id)
-    if (!cd || !belongsTo(cd, nation)) return { problem: `Il conto scelto per ${nation} non è un suo obiettivo.` }
-    if (!isActive(cd)) return { problem: `${cd.name}: già completato o in pausa.` }
-    if (ids.has(id)) return { problem: 'Lo stesso conto è stato scelto due volte.' }
+    if (!cd || !belongsTo(cd, nation)) return { problem: t('Il conto scelto per {nation} non è un suo obiettivo.', { nation }) }
+    if (!isActive(cd)) return { problem: t('{name}: già completato o in pausa.', { name: cd.name }) }
+    if (ids.has(id)) return { problem: t('Lo stesso conto è stato scelto due volte.') }
     ids.add(id)
   }
   const lines: string[] = []
@@ -90,7 +91,7 @@ export function advanceWeek(countdowns: Countdown[], choices: Record<string, str
   const next = countdowns.map((cd) => {
     if (!ids.has(cd.id)) return cd
     const r = tickCountdown(cd, 1)
-    lines.push(`${cd.name}: ${cd.current} → ${r.countdown.current}${r.triggered ? ` — SCATTATO${cd.trigger ? `: ${cd.trigger}` : ''}` : ''}`)
+    lines.push(`${cd.name}: ${cd.current} → ${r.countdown.current}${r.triggered ? t(' — SCATTATO{trigger}', { trigger: cd.trigger ? `: ${cd.trigger}` : '' }) : ''}`)
     if (r.triggered) completed.push(r.countdown)
     return r.countdown
   })

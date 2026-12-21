@@ -1,7 +1,7 @@
 import { changeGmDesk, type GmDeskAction } from '../rules/gmDesk.ts'
 import { findScene } from '../rules/adventure.ts'
 import { loadAdventure } from '../storage/adventureStore.ts'
-import { readPersistedRaw } from './layeredStorage.ts'
+import { readPersistedFields } from './layeredStorage.ts'
 import { PERSIST_KEY, useStore } from './useStore.ts'
 
 function deskStamp() {
@@ -10,7 +10,7 @@ function deskStamp() {
 }
 export function savedProblem(): string | null {
   try {
-    const s = JSON.parse(readPersistedRaw(PERSIST_KEY)).state
+    const s = readPersistedFields(PERSIST_KEY, ['activeCampaignId', 'campaign'])
     if (!s) {
       const owned = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).some((key) => key === PERSIST_KEY || key?.startsWith(`${PERSIST_KEY}:`))
       return owned ? 'Salvataggio incompleto: nessuna preparazione sovrascritta.' : null

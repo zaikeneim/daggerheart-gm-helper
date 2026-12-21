@@ -5,6 +5,7 @@ import { formatEntryTitle, journalMarkdown, recapToMarkdown, recapToText } from 
 import { copyText, downloadText } from '../../utils.ts'
 import type { CampaignHistoryEntry } from '../../types.ts'
 import { Icon } from '../ui/Icon.tsx'
+import { t } from '../../i18n/i18n.ts'
 
 export function EntryShareButtons({ entry }: { entry: CampaignHistoryEntry }) {
   const [copiedKind, setCopiedKind] = useState<'text' | 'md' | null>(null)
@@ -41,24 +42,24 @@ export function EntryShareButtons({ entry }: { entry: CampaignHistoryEntry }) {
         <button
           className="small ghost"
           onClick={handleCopyText}
-          title="Copia per la chat (WhatsApp, Telegram o email)"
+          title={t('Copia per la chat (WhatsApp, Telegram o email)')}
         >
-          {copiedKind === 'text' ? <><Icon name="check" /> Copiato!</> : <><Icon name="chat" /> Copia per chat</>}
+          {copiedKind === 'text' ? <><Icon name="check" />{' '}{t('Copiato!')}</> : <><Icon name="chat" />{' '}{t('Copia per chat')}</>}
         </button>
         <button
           className="small ghost"
           onClick={handleCopyMd}
-          title="Copia in Markdown (per Discord o Obsidian)"
+          title={t('Copia in Markdown (per Discord o Obsidian)')}
         >
-          {copiedKind === 'md' ? <><Icon name="check" /> Copiato!</> : <><Icon name="copy" /> Markdown</>}
+          {copiedKind === 'md' ? <><Icon name="check" />{' '}{t('Copiato!')}</> : <><Icon name="copy" />{' '}{t('Markdown')}</>}
         </button>
       </div>
 
       {fallbackText && (
-        <Modal title="Copia testo del recap" onClose={() => setFallbackText(null)}>
+        <Modal title={t('Copia testo del recap')} onClose={() => setFallbackText(null)}>
           <div className="stack" style={{ gap: '0.8rem' }}>
             <small className="muted">
-              Gli appunti automatici non sono disponibili in questa finestra. Premi <b>Ctrl+C</b> (o Cmd+C) per copiare il testo selezionato:
+              {t('Gli appunti automatici non sono disponibili in questa finestra. Premi')}{' '}<b>{t('Ctrl+C')}</b>{' '}{t('(o Cmd+C) per copiare il testo selezionato:')}
             </small>
             <textarea
               readOnly
@@ -70,7 +71,7 @@ export function EntryShareButtons({ entry }: { entry: CampaignHistoryEntry }) {
             />
             <div className="row end">
               <button className="primary" onClick={() => setFallbackText(null)}>
-                Chiudi
+                {t('Chiudi')}
               </button>
             </div>
           </div>
@@ -156,44 +157,44 @@ export function CampaignJournalModal({
 
   return (
     <>
-      <Modal title="Diario della campagna" onClose={onClose} wide>
+      <Modal title={t('Diario della campagna')} onClose={onClose} wide>
         <div className="stack" style={{ gap: '1rem' }}>
           <div className="stack tight">
             <small className="muted">
-              Esporta o stampa la cronologia dei recap per i giocatori. Le note private del GM, le istantanee e le trascrizioni non sono mai incluse.
+              {t('Esporta o stampa la cronologia dei recap per i giocatori. Le note private del GM, le istantanee e le trascrizioni non sono mai incluse.')}
             </small>
             {campaignFrameName && (
               <small className="muted">
-                Ambientazione: <b>{campaignFrameName}</b>
+                {t('Ambientazione:')}{' '}<b>{campaignFrameName}</b>
               </small>
             )}
           </div>
 
           {recapEntries.length === 0 ? (
             <p className="muted" style={{ padding: '1.5rem 0', textAlign: 'center' }}>
-              Nessun recap compilato nello storico. Aggiungi un recap a una o più sessioni per creare il diario della campagna.
+              {t('Nessun recap compilato nello storico. Aggiungi un recap a una o più sessioni per creare il diario della campagna.')}
             </p>
           ) : (
             <>
               {/* Opzioni di filtro e ordine */}
               <div className="grid two" style={{ gap: '0.8rem' }}>
-                <Field label="Sessioni da includere">
+                <Field label={t('Sessioni da includere')}>
                   <select
                     value={rangeMode}
                     onChange={(e) => setRangeMode(e.target.value as 'all' | 'custom')}
                   >
-                    <option value="all">Tutte le sessioni con recap ({recapEntries.length})</option>
-                    <option value="custom">Intervallo personalizzato…</option>
+                    <option value="all">{t('Tutte le sessioni con recap ({recapEntriesCount})', { recapEntriesCount: recapEntries.length })}</option>
+                    <option value="custom">{t('Intervallo personalizzato…')}</option>
                   </select>
                 </Field>
 
-                <Field label="Ordine cronologico">
+                <Field label={t('Ordine cronologico')}>
                   <select
                     value={order}
                     onChange={(e) => setOrder(e.target.value as 'asc' | 'desc')}
                   >
-                    <option value="asc">Dalla prima all'ultima (cronologico)</option>
-                    <option value="desc">Dall'ultima alla prima (inverso)</option>
+                    <option value="asc">{t('Dalla prima all\'ultima (cronologico)')}</option>
+                    <option value="desc">{t('Dall\'ultima alla prima (inverso)')}</option>
                   </select>
                 </Field>
               </div>
@@ -201,14 +202,14 @@ export function CampaignJournalModal({
               {rangeMode === 'custom' && (
                 <div className="grid two" style={{ gap: '0.8rem' }}>
                   <NumberField
-                    label="Dalla sessione"
+                    label={t('Dalla sessione')}
                     value={fromSession}
                     min={1}
                     max={toSession}
                     onChange={setFromSession}
                   />
                   <NumberField
-                    label="Alla sessione"
+                    label={t('Alla sessione')}
                     value={toSession}
                     min={fromSession}
                     max={maxSession + 10}
@@ -221,10 +222,10 @@ export function CampaignJournalModal({
               <div className="panel tight" style={{ background: 'var(--panel-2)', padding: '0.6rem 0.9rem' }}>
                 <small className="muted">
                   {selectedEntries.length === 0 ? (
-                    <span style={{ color: 'var(--danger)' }}>Nessuna sessione trovata nell'intervallo selezionato.</span>
+                    <span style={{ color: 'var(--danger)' }}>{t('Nessuna sessione trovata nell\'intervallo selezionato.')}</span>
                   ) : (
                     <span>
-                      <b>{selectedEntries.length}</b> sessioni selezionate su {recapEntries.length} totali.
+                      <b>{selectedEntries.length}</b>{' '}{t('sessioni selezionate su {recapEntriesCount} totali.', { recapEntriesCount: recapEntries.length })}
                     </span>
                   )}
                 </small>
@@ -232,7 +233,7 @@ export function CampaignJournalModal({
 
               {/* Anteprima Markdown scrollabile */}
               <div className="stack tight">
-                <small className="muted">Anteprima del testo Markdown:</small>
+                <small className="muted">{t('Anteprima del testo Markdown:')}</small>
                 <textarea
                   readOnly
                   rows={9}
@@ -253,27 +254,27 @@ export function CampaignJournalModal({
                     className="primary"
                     disabled={selectedEntries.length === 0}
                     onClick={handleCopy}
-                    title="Copia l'intero diario in Markdown negli appunti"
+                    title={t('Copia l\'intero diario in Markdown negli appunti')}
                   >
-                    {copied ? <><Icon name="check" /> Copiato!</> : <><Icon name="copy" /> Copia Markdown</>}
+                    {copied ? <><Icon name="check" />{' '}{t('Copiato!')}</> : <><Icon name="copy" />{' '}{t('Copia Markdown')}</>}
                   </button>
                   <button
                     disabled={selectedEntries.length === 0}
                     onClick={handleDownload}
-                    title="Scarica il diario come file .md"
+                    title={t('Scarica il diario come file .md')}
                   >
-                    <Icon name="download" /> Scarica .md
+                    <Icon name="download" />{' '}{t('Scarica .md')}
                   </button>
                   <button
                     disabled={selectedEntries.length === 0}
                     onClick={handlePrint}
-                    title="Stampa o salva come PDF tramite la stampa del browser"
+                    title={t('Stampa o salva come PDF tramite la stampa del browser')}
                   >
-                    <Icon name="print" /> Stampa / Salva PDF
+                    <Icon name="print" />{' '}{t('Stampa / Salva PDF')}
                   </button>
                 </div>
                 <button className="ghost" onClick={onClose}>
-                  Chiudi
+                  {t('Chiudi')}
                 </button>
               </div>
             </>
@@ -283,10 +284,10 @@ export function CampaignJournalModal({
 
       {/* Modale fallback se Clipboard API è bloccata */}
       {fallbackText && (
-        <Modal title="Copia diario in Markdown" onClose={() => setFallbackText(null)}>
+        <Modal title={t('Copia diario in Markdown')} onClose={() => setFallbackText(null)}>
           <div className="stack" style={{ gap: '0.8rem' }}>
             <small className="muted">
-              Gli appunti automatici non sono disponibili in questa finestra. Premi <b>Ctrl+C</b> per copiare:
+              {t('Gli appunti automatici non sono disponibili in questa finestra. Premi')}{' '}<b>{t('Ctrl+C')}</b>{' '}{t('per copiare:')}
             </small>
             <textarea
               readOnly
@@ -298,7 +299,7 @@ export function CampaignJournalModal({
             />
             <div className="row end">
               <button className="primary" onClick={() => setFallbackText(null)}>
-                Chiudi
+                {t('Chiudi')}
               </button>
             </div>
           </div>
@@ -311,11 +312,11 @@ export function CampaignJournalModal({
           <div className="print-only">
             <header style={{ marginBottom: '2rem', borderBottom: '2px solid #222', paddingBottom: '1rem' }}>
               <h1 style={{ margin: '0 0 0.4rem 0', fontSize: '2rem', color: '#000' }}>
-                Diario della campagna: {campaignName.trim() || 'Campagna'}
+                {t('Diario della campagna:')}{' '}{campaignName.trim() || t('Campagna')}
               </h1>
               {campaignFrameName && (
                 <p style={{ margin: 0, fontStyle: 'italic', color: '#555', fontSize: '1.1rem' }}>
-                  Ambientazione: {campaignFrameName}
+                  {t('Ambientazione: {campaignFrameName}', { campaignFrameName })}
                 </p>
               )}
             </header>

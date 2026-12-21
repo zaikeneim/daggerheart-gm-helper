@@ -8,6 +8,9 @@ const VENDOR = /[\\/]node_modules[\\/](react|react-dom|scheduler|zustand|use-syn
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), serviceWorkerPlugin()],
+  // Le copie di verifica in .cache non sono ingressi dell'applicazione.
+  optimizeDeps: { entries: ['index.html'] },
+  server: { watch: { ignored: ['**/.cache/**', '**/release/**', '**/tmp/**'] } },
   build: {
     rollupOptions: {
       output: {

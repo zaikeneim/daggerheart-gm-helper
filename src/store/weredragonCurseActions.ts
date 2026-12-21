@@ -7,16 +7,17 @@ import { rollCommandProblem } from './rollCommandGuard.ts'
 import { LOG_LIMIT, uid, useStore } from './useStore.ts'
 import { withRestUndo } from './undo.ts'
 import { notifyUndoable } from '../components/ui/undoActions.ts'
+import { t } from '../i18n/i18n.ts'
 
 export function applyWeredragonCurse(expected: string, request: WeredragonCurseRequest, rng: Rng = Math.random): string | null {
   const guard = rollCommandProblem(expected)
   if (guard) return guard
   const before = useStore.getState()
   const result = resolveWeredragonCurse(before.pcs, before.combat, request)
-  if (!result.pcs) return result.problem ?? 'Maledizione non disponibile.'
-  if (!revelationsAvailable(before.campaign) && request.kind !== 'cure' && request.kind !== 'recover') return 'Serve il modello Il Regno del Drago Mannaro.'
+  if (!result.pcs) return result.problem ?? t('Maledizione non disponibile.')
+  if (!revelationsAvailable(before.campaign) && request.kind !== 'cure' && request.kind !== 'recover') return t('Serve il modello Il Regno del Drago Mannaro.')
   const party = pcsInPlay(before.pcs, before.campaign), targetIds = request.kind === 'cure' ? request.pcIds : [request.pcId]
-  if (targetIds.some((id) => !party.some((p) => p.id === id))) return 'Scegli soltanto PG presenti nel gruppo dell’avventura.'
+  if (targetIds.some((id) => !party.some((p) => p.id === id))) return t('Scegli soltanto PG presenti nel gruppo dell’avventura.')
   let note = result.note!
   const rampages = result.pcs.filter((p) => {
     const old = before.pcs.find((o) => o.id === p.id)!
@@ -32,7 +33,7 @@ export function applyWeredragonCurse(expected: string, request: WeredragonCurseR
   }
   const afterDice = rollCommandProblem(expected)
   if (afterDice) return afterDice
-  withRestUndo(() => useStore.setState({ pcs: result.pcs!, combat: result.combat === undefined ? before.combat : result.combat, log: [{ id: uid('curse'), ts: Date.now(), kind: 'note' as const, text: note }, ...before.log].slice(0, LOG_LIMIT) }), useStore, [], 'Maledizione del Regno')
+  withRestUndo(() => useStore.setState({ pcs: result.pcs!, combat: result.combat === undefined ? before.combat : result.combat, log: [{ id: uid('curse'), ts: Date.now(), kind: 'note' as const, text: note }, ...before.log].slice(0, LOG_LIMIT) }), useStore, [], t('Maledizione del Regno'))
   notifyUndoable(note)
   return null
 }

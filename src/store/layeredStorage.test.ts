@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { createLayeredStorage, fieldKey, isPersistKey, metaKey, persistedLength, readPersistedRaw } from './layeredStorage.ts'
+import { createLayeredStorage, fieldKey, isPersistKey, metaKey, persistedLength, readPersistedFields, readPersistedRaw } from './layeredStorage.ts'
 import { useSaveStatus } from './safeStorage.ts'
 
 class MemoryStorage implements Storage {
@@ -87,5 +87,25 @@ describe('salvataggio a strati', () => {
         throw new Error('nessuno')
       }),
     ).toBeUndefined()
+  })
+
+  it('legge solo i campi richiesti, senza toccare gli altri strati', () => {
+    const storage = createLayeredStorage<Record<string, unknown>>(() => mem)!
+    storage.setItem(NAME, { state: { fear: 2, pcs: [{ id: 'a' }], library: { enorme: true } }, version: 6 })
+    mem.data.set(fieldKey(NAME, 'library'), '{illeggibile')
+    expect(readPersistedFields(NAME, ['fear', 'pcs', 'combat'], mem)).toEqual({ fear: 2, pcs: [{ id: 'a' }] })
+  })
+
+  it('con la vecchia chiave unica ricade sulla lettura completa; senza salvataggio dà null', () => {
+    expect(readPersistedFields(NAME, ['fear'], mem)).toBeNull()
+    mem.data.set(NAME, JSON.stringify({ state: { fear: 4, pcs: [] }, version: 5 }))
+    expect(readPersistedFields(NAME, ['fear'], mem)?.fear).toBe(4)
+  })
+
+  it('un campo richiesto ma illeggibile fa lanciare, così la guardia blocca il tiro', () => {
+    const storage = createLayeredStorage<Record<string, unknown>>(() => mem)!
+    storage.setItem(NAME, { state: { fear: 2 }, version: 6 })
+    mem.data.set(fieldKey(NAME, 'fear'), '{rotto')
+    expect(() => readPersistedFields(NAME, ['fear'], mem)).toThrow()
   })
 })

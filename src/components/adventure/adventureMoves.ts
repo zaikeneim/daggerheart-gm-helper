@@ -1,14 +1,15 @@
 import { gmParagraphs, type EntryListKey } from '../../rules/adventureEdit.ts'
 import type { Adventure, AdventureEntry } from '../../types.ts'
+import { t } from '../../i18n/i18n.ts'
 
 /** Elenchi di voci dell'avventura, con i nomi delle schede del lettore */
 export const ENTRY_LISTS: { key: EntryListKey; label: string }[] = [
-  { key: 'cast', label: 'PNG' },
-  { key: 'locations', label: 'Luoghi' },
-  { key: 'factions', label: 'Fazioni' },
-  { key: 'epilogues', label: 'Epiloghi' },
-  { key: 'rewards', label: 'Ricompense' },
-  { key: 'appendix', label: 'Appendice' },
+  { key: 'cast', label: t('PNG') },
+  { key: 'locations', label: t('Luoghi') },
+  { key: 'factions', label: t('Fazioni') },
+  { key: 'epilogues', label: t('Epiloghi') },
+  { key: 'rewards', label: t('Ricompense') },
+  { key: 'appendix', label: t('Appendice') },
 ]
 
 const listOf = (a: Adventure, list: EntryListKey): AdventureEntry[] => (list === 'factions' ? (a.factions ?? []) : a[list])

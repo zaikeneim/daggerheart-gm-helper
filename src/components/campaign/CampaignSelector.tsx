@@ -230,7 +230,7 @@ function NewCampaignModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    const clean = name.trim() || 'Nuova campagna'
+    const clean = name.trim() || t('Nuova campagna')
     try {
       setSaving(true)
       setError(null)

@@ -1,5 +1,6 @@
 import type { AdversaryTemplate, AdversaryType, CampaignLocation, CampaignNpc, EnvironmentTemplate, EnvironmentType, Feature, FeatureKind, RandomTable, Tier } from '../types.ts'
 import { ADVERSARY_TYPES } from './constants.ts'
+import { t } from '../i18n/i18n.ts'
 
 /**
  * Luoghi in Markdown: un formato semplice da scrivere a mano o da importare (.md).
@@ -91,8 +92,8 @@ const SECTION_KINDS: [LocationSectionKind, RegExp][] = [
 ]
 
 export function sectionKind(title: string): LocationSectionKind {
-  const t = foldText(title)
-  return SECTION_KINDS.find(([, re]) => re.test(t))?.[0] ?? 'other'
+  const folded = foldText(title)
+  return SECTION_KINDS.find(([, re]) => re.test(folded))?.[0] ?? 'other'
 }
 
 /** Un dato breve: «Etichetta: valore» con un'etichetta corta */
@@ -239,7 +240,7 @@ export function looksLikeLocation(md: string): boolean {
 
 /** Luogo nuovo dal suo testo: il nome viene dal titolo, altrimenti dal nome del file */
 export function newLocation(id: string, markdown: string, fileName?: string, now = Date.now()): CampaignLocation {
-  const name = parseLocationMarkdown(markdown).name || fileName?.replace(/\.(md|markdown|txt)$/i, '') || 'Luogo senza nome'
+  const name = parseLocationMarkdown(markdown).name || fileName?.replace(/\.(md|markdown|txt)$/i, '') || t('Luogo senza nome')
   return { id, name, markdown, fileName, notes: '', createdAt: now }
 }
 
@@ -293,7 +294,7 @@ export function npcFromEntry(entry: LocationEntry, id: string, where: string): C
     ally: false,
     shared: false,
     features: [],
-    notes: [where && `Luogo: ${where}`, exp && `Esperienze: ${exp}`, ...other.map((f) => `${f.label}: ${f.value}`)].filter(Boolean).join('\n'),
+    notes: [where && t('Luogo: {where}', { where }), exp && t('Esperienze: {exp}', { exp }), ...other.map((f) => `${f.label}: ${f.value}`)].filter(Boolean).join('\n'),
   }
 }
 
@@ -329,7 +330,7 @@ export function randomTableFrom(title: string, items: string[], id: string, plac
     die: items.length,
     entries: items.map((text, i) => ({ from: i + 1, to: i + 1, text })),
     afterRest: false,
-    note: `Dal luogo «${place}»`,
+    note: t('Dal luogo «{place}»', { place }),
   }
 }
 
@@ -344,14 +345,14 @@ const RANGE_IT: [RegExp, string][] = [
 ]
 
 function rangeOf(s: string): string {
-  const t = foldText(s)
-  return RANGE_IT.find(([re]) => re.test(t))?.[1] ?? s.trim()
+  const folded = foldText(s)
+  return RANGE_IT.find(([re]) => re.test(folded))?.[1] ?? s.trim()
 }
 
 function featureKind(s: string): FeatureKind {
-  const t = foldText(s)
-  if (/^(azione|action)/.test(t)) return 'Action'
-  if (/^(reazione|reaction)/.test(t)) return 'Reaction'
+  const folded = foldText(s)
+  if (/^(azione|action)/.test(folded)) return 'Action'
+  if (/^(reazione|reaction)/.test(folded)) return 'Reaction'
   return 'Passive'
 }
 
@@ -382,16 +383,16 @@ export function locationAdversaries(doc: LocationDoc, locationId: string): Adver
       const f = (...l: string[]) => factValue(e.facts, ...l) ?? ''
       const num = (...l: string[]) => Number(/-?\d+/.exec(f(...l))?.[0] ?? NaN)
       const typeText = foldText(f('tipo', 'type'))
-      const type = (ADVERSARY_TYPES.find((t) => foldText(t.name) === typeText || t.type.toLowerCase() === typeText)?.type ?? 'Standard') as AdversaryType
+      const type = (ADVERSARY_TYPES.find((entry) => foldText(entry.name) === typeText || entry.type.toLowerCase() === typeText)?.type ?? 'Standard') as AdversaryType
       const [major, severe] = (f('soglie', 'thresholds').match(/\d+/g) ?? []).map(Number)
       // «Corna · Mischia · 1d8+6 fis»
       const weapon = f('arma', 'attacco base', 'weapon').split(/\s*[·|,]\s*/)
       const dmg = weapon.find((w) => /\d*d\d/.test(w)) ?? ''
-      const t = Number(/\d/.exec(f('rango', 'tier'))?.[0])
+      const tierN = Number(/\d/.exec(f('rango', 'tier'))?.[0])
       return {
         id: `loc~${locationId}~adv-${slug(e.title)}`,
         name: e.title,
-        tier: (t >= 1 && t <= 4 ? t : tier) as Tier,
+        tier: (tierN >= 1 && tierN <= 4 ? tierN : tier) as Tier,
         type,
         description: blocksText(e.blocks),
         motives: f('motivazioni e tattiche', 'motivazioni', 'motives & tactics', 'tattiche'),
@@ -401,7 +402,7 @@ export function locationAdversaries(doc: LocationDoc, locationId: string): Adver
         hp: num('pf', 'punti ferita', 'hp') || 1,
         stress: num('stress') || 0,
         atk: num('attacco', 'atk', 'modificatore') || 0,
-        attackName: weapon[0] && !/\d*d\d/.test(weapon[0]) ? weapon[0] : 'Attacco',
+        attackName: weapon[0] && !/\d*d\d/.test(weapon[0]) ? weapon[0] : t('Attacco'),
         range: rangeOf(weapon.find((w) => RANGE_IT.some(([re]) => re.test(foldText(w)))) ?? 'Mischia'),
         damage: dmg.replace(/\s*(fis\w*|mag\w*|phy|physical|magic)\s*$/i, '').trim(),
         damageType: /mag/i.test(dmg) ? 'mag' : 'phy',
@@ -430,12 +431,12 @@ export function locationEnvironments(doc: LocationDoc, locationId: string): Envi
     .flatMap((s) => s.entries)
     .map((e): EnvironmentTemplate => {
       const f = (...l: string[]) => factValue(e.facts, ...l) ?? ''
-      const t = Number(/\d/.exec(f('rango', 'tier'))?.[0])
+      const tierN = Number(/\d/.exec(f('rango', 'tier'))?.[0])
       const d = Number(/\d+/.exec(f('difficolta', 'difficulty'))?.[0])
       return {
         id: `loc~${locationId}~env-${slug(e.title)}`,
         name: e.title,
-        tier: (t >= 1 && t <= 4 ? t : tier) as Tier,
+        tier: (tierN >= 1 && tierN <= 4 ? tierN : tier) as Tier,
         type: ENV_TYPES.find(([re]) => re.test(foldText(f('tipo', 'type'))))?.[1] ?? 'Exploration',
         description: blocksText(e.blocks),
         impulses: f('impulsi', 'impulses'),

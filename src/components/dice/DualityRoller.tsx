@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { allyHopePool, allyHopeProblem, spendAllyHope } from '../../rules/weredragon.ts'
 import { terraWindDisadvantage } from '../../rules/terranamancer.ts'
 import { shadowCloudAvailable, shadowCloudCastProblem, shadowCloudCloaked } from '../../rules/shadowCloud.ts'
@@ -8,7 +8,7 @@ import { pcStats, weaponAttack, isZero, parseItemModifiers } from '../../rules/e
 import { prepareFuryBonus, rollFuryDamage } from '../../rules/umbraFury.ts'
 import { brawlerStrike, effectiveDifficulty, hfOf, isMartialArtist, markedForDeathBonus, markedTarget, patronDieSides } from '../../rules/hopeFear.ts'
 import { hopeMax, PERSIST_KEY, uid, useStore } from '../../store/useStore.ts'
-import { readPersistedRaw } from '../../store/layeredStorage.ts'
+import { readPersistedFields } from '../../store/layeredStorage.ts'
 import { pcsInPlay } from '../../rules/party.ts'
 import { colossusOf } from '../../rules/colossusCombat.ts'
 import { colossusAttackBonus } from '../../rules/colossusSpace.ts'
@@ -84,6 +84,8 @@ import { LOG_LIMIT } from '../../store/core.ts'
 import { notifyUndoable } from '../ui/undoActions.ts'
 import { transformationRoll } from '../../rules/transformationRoll.ts'
 import { t } from '../../i18n/i18n.ts'
+import type { PcRollPreset, SavedResolution } from '../../features/table/actions/types.ts'
+import { EnemyDamageResolution } from '../../features/table/rolls/EnemyDamageResolution.tsx'
 
 type AttackSlot = '' | 'primary' | 'secondary' | 'brawler' | 'beastform' | 'companion' | 'companionCommand' | 'spirit'
 
@@ -106,7 +108,7 @@ function dieValue(raw: string, sides: number): number | '' {
 const HfFailureCorrection = lazy(() => import('../pc/HfFailureCorrection.tsx').then((m) => ({ default: m.HfFailureCorrection })))
 const CoreMasteryArcanaCorrection = lazy(() => import('../pc/CoreMasteryArcanaCorrection.tsx').then((m) => ({ default: m.CoreMasteryArcanaCorrection })))
 
-export function DualityRoller() {
+export function DualityRoller({ preset, inline = false, onReceipt }: { preset?: PcRollPreset; inline?: boolean; onReceipt?: (receipt: SavedResolution) => void } = {}) {
   const pcs = usePcsInPlay()
   const combat = useStore((s) => s.combat)
   const campaign = useStore((s) => s.campaign)
@@ -114,7 +116,9 @@ export function DualityRoller() {
   const rollRequest = useStore((s) => s.playerScreen.rollRequest)
   const { markPc, changeFear, addLog, setLastRoll, updatePcHf } = useStore.getState()
 
-  const [pcId, setPcId] = useState<string>(pcs[0]?.id ?? '')
+  const [originCampaignId] = useState(() => useStore.getState().activeCampaignId)
+  const [originCombatId] = useState(combat?.id)
+  const [pcId, setPcId] = useState<string>(preset?.pcId ?? (inline ? '' : pcs[0]?.id ?? ''))
   const [trait, setTrait] = useState<TraitKey | 'none'>('agility')
   const [extraMod, setExtraMod] = useState(0)
   // Nuova Famiglia: `${alleato}:${indice}` dell'Esperienza presa in prestito
@@ -128,11 +132,12 @@ export function DualityRoller() {
   const [lastCommand, setLastCommand] = useState<{ id: string; applied: boolean; reaction: boolean } | null>(null)
   const [advantage, setAdvantage] = useState(0)
   const [disadvantage, setDisadvantage] = useState(0)
-  const [difficulty, setDifficulty] = useState<number | ''>(15)
-  const [reaction, setReaction] = useState(false)
+  const [difficulty, setDifficulty] = useState<number | ''>(() => { const target = combat?.adversaries.find((a) => a.id === preset?.targetId); return target ? effectiveDifficulty(target) : inline ? '' : 15 })
+  const [reaction, setReaction] = useState(preset?.kind === 'reaction')
   const [applyResources, setApplyResources] = useState(true)
   const [extraDice, setExtraDice] = useState('')
   const [result, setResult] = useState<DualityResult | null>(null)
+  const resultRef = useRef<HTMLFieldSetElement>(null)
   const [resultStamp, setResultStamp] = useState<number | null>(null)
   const [resultId, setResultId] = useState('')
   const [resultApplied, setResultApplied] = useState(false)
@@ -145,7 +150,7 @@ export function DualityRoller() {
   const [fearConversion, setFearConversion] = useState<FearConversionChoice | null>(null)
   const [conversionConfirmed, setConversionConfirmed] = useState(false)
   const [sneakAlly, setSneakAlly] = useState(false)
-  const [tactics, setTactics] = useState<TacticOptions>({ ...NO_TACTICS })
+  const [tactics, setTactics] = useState<TacticOptions>({ ...NO_TACTICS, targetId: preset?.targetId ?? '' })
   const [lastTactic, setLastTactic] = useState<TacticOptions>({ ...NO_TACTICS })
   const [slayerDamage, setSlayerDamage] = useState(0)
   const [damageSlayerCount, setDamageSlayerCount] = useState(0)
@@ -187,7 +192,7 @@ export function DualityRoller() {
   const [dieAdv, setDieAdv] = useState<number | ''>('')
   const [dieExtra, setDieExtra] = useState<number | ''>('')
 
-  const [weaponSlot, setWeaponSlot] = useState<AttackSlot>('')
+  const [weaponSlot, setWeaponSlot] = useState<AttackSlot>(preset?.weaponSlot ?? '')
   const [pairedWeapon, setPairedWeapon] = useState<{ pcId: string; primaryId: string; secondaryId: string } | null>(null)
   const [lineOfSight, setLineOfSight] = useState<{ pcId: string; weaponId: string } | null>(null)
   const [quickFire, setQuickFire] = useState<{ pcId: string; primaryId: string; secondaryId: string } | null>(null)
@@ -195,12 +200,13 @@ export function DualityRoller() {
   const [surroundedSelection, setSurroundedSelection] = useState({ ...NO_SURROUNDED })
   const [surroundedOpen, setSurroundedOpen] = useState(false)
   const [cannonConfirmed, setCannonConfirmed] = useState(false)
-  const [spellcast, setSpellcast] = useState(false)
+  const [spellcast, setSpellcast] = useState(preset?.kind === 'spell')
   const [shadowCloudFor, setShadowCloudFor] = useState<string | null>(null)
   const [voiceMode, setVoiceMode] = useState(false), [voiceTargetId, setVoiceTargetId] = useState(''), [voiceVisible, setVoiceVisible] = useState(false), [voiceOpen, setVoiceOpen] = useState(false)
   const [terrorMode, setTerrorMode] = useState(false), [terrorTargetId, setTerrorTargetId] = useState(''), [terrorNear, setTerrorNear] = useState(false), [terrorOpen, setTerrorOpen] = useState(false)
   const [castTrait, setCastTrait] = useState<TraitKey | ''>('')
   const [damage, setDamage] = useState<DamageRoll | null>(null)
+  const [manualDamage, setManualDamage] = useState<number | ''>('')
   const [rolledAttack, setRolledAttack] = useState<{ id: string; pcId: string; damage: string; name: string; type: string; targetId: string; weaponId?: string; meleeWeapon: boolean; weaponDice: number; warDice: number; oil?: boolean; oilPending?: boolean; oilDamage?: DamageRoll; warAdded?: boolean; warOffset?: number; martialStance?: MartialStanceId | null; primalEligible?: boolean; brawlerSubclass?: string; deathStrike?: boolean; trueStrike?: boolean; trueStrikeApplied?: boolean; surrounded?: SurroundedPlan; surroundedAssisted?: boolean; pcDamage: boolean; beastformSince?: number; umbraScars?: number; avatarDice?: number; damageTargetIds?: string[] } | null>(null)
   const [trueStrikeConfirmed, setTrueStrikeConfirmed] = useState(false)
   const [moment, setMoment] = useState<AttackMomentContext | null>(null)
@@ -320,6 +326,13 @@ export function DualityRoller() {
 
   function roll() {
     const state = useStore.getState()
+    if (inline) {
+      const changed = rollCommandProblem(rollCommandStamp())
+      if (changed) return setRollProblem(changed)
+      if (state.activeCampaignId !== originCampaignId || state.combat?.id !== originCombatId) return setRollProblem(t('Campagna o scontro cambiati. Conserva il risultato e avvia una nuova azione nel contesto attuale.'))
+      if (tactics.targetId && !state.combat?.adversaries.some((enemy) => enemy.id === tactics.targetId && !enemy.defeated && enemy.hpMarked < enemy.template.hp)) return setRollProblem(t('Bersaglio non più disponibile.'))
+      if (result) return
+    }
     const party = pcsInPlay(state.pcs, state.campaign)
     if (weapon && state.campaign.weredragon !== undefined) {
       const changed = rollCommandProblem(rollCommandStamp())
@@ -697,7 +710,7 @@ export function DualityRoller() {
     setTerrorMode(false); setTerrorNear(false); setTerrorOpen(false)
     setEntryExitId('')
     setCannonConfirmed(false)
-    const next = req.pcId ?? pcs.find((p) => !req.rolled.includes(p.name))?.id ?? pcId
+    const next = req.pcId ?? pcs.find((p) => !p.dead && !req.rolled.includes(p.name))?.id ?? pcId
     if (next !== pcId) {
       setFearConversion(null); setConversionConfirmed(false)
       setPcId(next)
@@ -728,6 +741,14 @@ export function DualityRoller() {
     setReaction(req.reaction)
   }
 
+  const appliedRequest = useRef<string | null>(null)
+  const applyInitialRequest = useEffectEvent(() => {
+    if (!preset?.requestId || rollRequest?.id !== preset.requestId || appliedRequest.current === preset.requestId) return
+    appliedRequest.current = preset.requestId
+    applyRequest(rollRequest)
+  })
+  useEffect(() => { applyInitialRequest() }, [preset?.requestId, rollRequest?.id])
+
   function correctedOil(pcs: ReturnType<typeof useStore.getState>['pcs'], roll: DualityResult): ReturnType<typeof settleRollAftermath> {
     if (!rolledAttack?.oilPending || !resultApplied || !(roll.crit || roll.success)) return { pcs, notes: [] as string[] }
     return settleRollAftermath(pcs, { actorId: rolledAttack.pcId, eventId: resultId, reaction: resultOrigin?.reaction ?? false, trait: 'none', attack: true, success: true, weaponId: rolledAttack.weaponId, targetId: rolledAttack.targetId }, useStore.getState().combat)
@@ -749,6 +770,7 @@ export function DualityRoller() {
     return true
   }
   function rectifyRoll(value: number, reason: string) {
+    if (inline && ordinaryDamageCommitted) return setRollProblem(t('Danno già applicato a questo bersaglio.'))
     if (!pc || !result) return
     if (rolledAttack && useStore.getState().combat?.resolvedEventIds?.includes(surroundedReceipt(rolledAttack.id))) return setRollProblem(t('Circondato già applicato: conserva il tiro condiviso definitivo.'))
     const fresh = useStore.getState().pcs.find((p) => p.id === pc.id)
@@ -806,13 +828,14 @@ export function DualityRoller() {
   const voiceCommitted = !!pc && resultOrigin?.actorId === pc.id && dreadVoiceUsed(pc, resultId)
   const terrorCommitted = !!pc && resultOrigin?.actorId === pc.id && dreadTerrorUsed(pc, resultId)
   const cruelCommitted = !!pc && !!rolledAttack && dreadStrikeApplied(pc, rolledAttack.id)
+  const ordinaryDamageCommitted = !!rolledAttack && !!combat?.resolvedEventIds?.includes(`damage:${rolledAttack.id}:${rolledAttack.targetId}`)
   const surroundedCommitted = !!rolledAttack && !!combat?.resolvedEventIds?.includes(surroundedReceipt(rolledAttack.id))
   const surroundedHit = !!rolledAttack?.surrounded && !!result && surroundedHits(rolledAttack.surrounded, result).length > 0
   // Fascino, Dono del Patrono e Arcana della Maestria rettificano lo stesso tiro fallito, se nessun altro privilegio l'ha già fatto
   const correction = pc && result && resultApplied && hfFailure && hfFailure.actorId === pc.id && hfFailure.id === resultId && hfFailure.rollStamp === resultStamp ? { ...hfFailure, roll: result, courageGain: courageClaimed ? courageGain : 0 } : null
   const correctionBlocked = burdenCommitted || voiceCommitted || terrorCommitted || rolledAttack?.trueStrikeApplied ? t('Il tiro è già stato rettificato da un altro privilegio: risolvi al tavolo.') : undefined
   const primalMagic = rolledAttack?.primalEligible !== false && (spellcast || rolledAttack?.type === 'mag')
-  const momentContext: AttackMomentContext | null = pc && damage && result && rolledAttack?.pcId === pc.id ? moment ? { ...moment, roll: result, committed: moment.committed || cruelCommitted } : { id: rolledAttack.id, ownerId: pc.id, combatId: resultOrigin?.combatId, damage, roll: result, magic: rolledAttack.type === 'mag' || !!rolledAttack.warAdded || !!rolledAttack.oil, damageType: rolledAttack.type, mixed: (!!rolledAttack.warAdded || !!rolledAttack.oil) && rolledAttack.type !== 'mag', weaponId: rolledAttack.weaponId, meleeWeapon: rolledAttack.meleeWeapon, weaponDice: rolledAttack.weaponDice, targetId: rolledAttack.targetId || undefined, used: rollBenefits.filter((k) => k !== 'poet'), committed: cruelCommitted, martialStance: rolledAttack.martialStance, primalEligible: rolledAttack.primalEligible, brawlerSubclass: rolledAttack.brawlerSubclass, deathStrike: rolledAttack.deathStrike, damageTargetIds: rolledAttack.damageTargetIds, beastformSince: rolledAttack.beastformSince } : null
+  const momentContext: AttackMomentContext | null = pc && damage && result && rolledAttack?.pcId === pc.id ? moment ? { ...moment, roll: result, committed: moment.committed || cruelCommitted || (inline && ordinaryDamageCommitted) } : { id: rolledAttack.id, ownerId: pc.id, combatId: resultOrigin?.combatId, damage, roll: result, magic: rolledAttack.type === 'mag' || !!rolledAttack.warAdded || !!rolledAttack.oil, damageType: rolledAttack.type, mixed: (!!rolledAttack.warAdded || !!rolledAttack.oil) && rolledAttack.type !== 'mag', weaponId: rolledAttack.weaponId, meleeWeapon: rolledAttack.meleeWeapon, weaponDice: rolledAttack.weaponDice, targetId: rolledAttack.targetId || undefined, used: rollBenefits.filter((k) => k !== 'poet'), committed: cruelCommitted || (inline && ordinaryDamageCommitted), martialStance: rolledAttack.martialStance, primalEligible: rolledAttack.primalEligible, brawlerSubclass: rolledAttack.brawlerSubclass, deathStrike: rolledAttack.deathStrike, damageTargetIds: rolledAttack.damageTargetIds, beastformSince: rolledAttack.beastformSince } : null
   function applyMoment(request: AttackMomentRequest): string | null {
     const state = useStore.getState()
     if (!momentContext || state.lastRoll?.ts !== resultStamp) return t('Questo non è più l’ultimo attacco: verifica il risultato al tavolo.')
@@ -821,8 +844,8 @@ export function DualityRoller() {
       if (changed) return changed
     }
     try {
-      const saved = JSON.parse(readPersistedRaw(PERSIST_KEY)).state
-      const stamp = (s: typeof state) => JSON.stringify([s.activeCampaignId, s.pcs, s.combat, s.lastRoll, s.campaign])
+      const saved = readPersistedFields(PERSIST_KEY, ['activeCampaignId', 'pcs', 'combat', 'lastRoll', 'campaign']) as Pick<typeof state, 'activeCampaignId' | 'pcs' | 'combat' | 'lastRoll' | 'campaign'> | null
+      const stamp = (s: Pick<typeof state, 'activeCampaignId' | 'pcs' | 'combat' | 'lastRoll' | 'campaign'>) => JSON.stringify([s.activeCampaignId, s.pcs, s.combat, s.lastRoll, s.campaign])
       if (!saved || stamp(saved) !== stamp(state)) return t('Tavolo modificato in un’altra finestra: ricarica prima di applicare la capacità.')
     } catch { return t('Impossibile verificare il salvataggio del tavolo. Nessuna risorsa spesa.') }
     const party = pcsInPlay(state.pcs, state.campaign)
@@ -854,6 +877,8 @@ export function DualityRoller() {
   // danni dell’attacco appena tirato, con i bonus confermati prima del tiro e le risorse spese ora
   function rollAttackDamage() {
     if (!result || !rolledAttack) return
+    if (inline && ordinaryDamageCommitted) return setRollProblem(t('Danno già applicato a questo bersaglio.'))
+    if (manualDamage !== '' && (!Number.isSafeInteger(manualDamage) || manualDamage < 0)) return setRollProblem(t('Danno non valido.'))
     if (result.success === undefined && !result.crit && !hitConfirmed) return setRollProblem(t('Conferma prima che l’attacco abbia colpito: nessuna risorsa spesa.'))
     const damageState = useStore.getState(), damagePc = damageState.pcs.find((p) => p.id === rolledAttack.pcId)
     if (rolledAttack.pcDamage && !damagePc) return setRollProblem(t('PG non più disponibile per questo danno.'))
@@ -893,8 +918,8 @@ export function DualityRoller() {
     }
     setDamageSlayerCount(count)
     setSlayerDamage(0)
-    const baseDamage = rollTacticDamage(expr, count, result.crit, rerollDamageOnes)
-    const oiled = baseDamage && rolledAttack.oil ? addOilDamage(baseDamage, result.crit) : undefined
+    const baseDamage = manualDamage === '' ? rollTacticDamage(expr, count, result.crit, rerollDamageOnes) : { expr, total: manualDamage, rolls: [], modifier: manualDamage, bonusFromCrit: 0 }
+    const oiled = baseDamage && rolledAttack.oil && manualDamage === '' ? addOilDamage(baseDamage, result.crit) : undefined
     const d = oiled?.damage ?? baseDamage
     setRolledAttack({ ...rolledAttack, damage: expr, warAdded, warOffset, surroundedAssisted, umbraScars: umbra.bonus, avatarDice, oilDamage: oiled?.oil })
     setDamage(d)
@@ -902,8 +927,24 @@ export function DualityRoller() {
     if (d && pc && resultApplied && !damage && d.total > 0 && rolledAttack.pcDamage) useStore.setState({ pcs: recordHfOutgoingDamage(useStore.getState().pcs, pc.id, rolledAttack.id, false, d.total) })
     if (d) addLog('roll', t('{name}: danni con {name2} {expr}{crit} = {total}{bonus}', { name: pc?.name, name2: rolledAttack.name, expr: d.expr, crit: result.crit ? ' (critico)' : '', total: d.total, bonus: umbra.bonus ? t(' · La Forza dell’Odio: +{bonus} dalle Cicatrici già incluso', { bonus: umbra.bonus }) : '' }))
   }
+  useEffect(() => {
+    if (!result || !resultId || !onReceipt) return
+    onReceipt({
+      resolutionKind: 'pc-roll', eventId: rolledAttack?.id ?? resultId,
+      campaignId: originCampaignId, combatId: resultOrigin?.combatId,
+      actorId: resultOrigin?.actorId, targetId: rolledAttack?.targetId,
+      total: result.total,
+      outcome: result.outcome ? outcomeLabel(result.outcome) : result.crit ? t('Critico!') : result.withHope ? t('con Speranza') : t('con Paura'),
+      formula: rolledAttack?.damage, damage: damage?.total, damageType: rolledAttack?.type,
+      melee: !!rolledAttack?.meleeWeapon, hit: !!(result.crit || result.success || hitConfirmed),
+      special: cruelCommitted || !!rolledAttack?.surrounded || !!rolledAttack?.oil || !!rolledAttack?.warAdded,
+      applied: ordinaryDamageCommitted,
+    })
+  }, [result, resultId, resultOrigin, rolledAttack, damage, originCampaignId, hitConfirmed, cruelCommitted, ordinaryDamageCommitted, onReceipt])
+  useEffect(() => { if (inline && resultId) resultRef.current?.focus({ preventScroll: true }) }, [inline, resultId])
   return (
     <div className="stack">
+      <fieldset className="table-preparation" hidden={inline && !!result} disabled={inline && !!result}>
       {rollRequest && (
         <div className="callout row between">
           <span>
@@ -916,9 +957,15 @@ export function DualityRoller() {
         </div>
       )}
       <div className="fields">
+        {inline && isAttack && <label className="field">{t('Bersaglio dell’attacco')}<select aria-label={t('Bersaglio dell’attacco')} value={tactics.targetId} onChange={(event) => {
+          const targetId = event.target.value
+          setTactics({ ...tactics, targetId })
+          const target = combat?.adversaries.find((enemy) => enemy.id === targetId)
+          setDifficulty(target ? effectiveDifficulty(target) : '')
+        }}><option value="">{t('Tiro libero · nessun bersaglio')}</option>{combat?.adversaries.filter((enemy) => !enemy.defeated).map((enemy) => <option value={enemy.id} key={enemy.id}>{enemy.label} · {t('Diff.')} {effectiveDifficulty(enemy)}</option>)}</select></label>}
         <label className="field">
           <span>{t('Personaggio')}</span>
-          <select aria-label={t('Personaggio')} value={pcId} onChange={(e) => {
+          <select aria-label={t('Personaggio')} value={pcId} disabled={!!preset?.requestId && !!rollRequest?.pcId} onChange={(e) => {
             setVoiceMode(false); setVoiceVisible(false); setVoiceOpen(false)
             setTerrorMode(false); setTerrorNear(false); setTerrorOpen(false)
             setFightEuphoria(null)
@@ -1186,8 +1233,11 @@ export function DualityRoller() {
       {!canAfford && <small role="alert">{sightProblem ?? cannonProblem ?? voiceProblem ?? terrorProblem ?? expPlan.problem ?? (pc && pc.stressMax - pc.stressMarked < expPlan.stress ? t('Stress insufficiente per le Esperienze scelte.') : t('Speranza insufficiente per le Esperienze e i privilegi scelti.'))}</small>}
       {rollProblem && <small role="alert">{rollProblem}</small>}
 
+      </fieldset>
+      {inline && result && rollProblem && <p role="alert">{rollProblem}</p>}
+      {inline && result && <p className="table-action-summary">{pc?.name} · {rolledAttack?.name ?? (reaction ? t('Reazione') : t('Tiro di azione'))} · {combat?.adversaries.find((enemy) => enemy.id === rolledAttack?.targetId)?.label ?? t('Tiro libero · nessun bersaglio')}</p>}
       {result && (
-        <>
+        <fieldset ref={resultRef} tabIndex={-1} className="table-preparation">
           {fightEuphoria && <small>{t('Ebrezza della Lotta: {hope} Speranza guadagnata e {stress} Stress rimosso; +1 Competenza solo per i danni di questo attacco.', { hope: fightEuphoria.hope, stress: fightEuphoria.stress })}</small>}
           <DualityDice result={result} />
           {pc && resultApplied && <MysteryReward pc={pc} roll={result} rollId={resultId} stamp={resultStamp} />}
@@ -1218,7 +1268,7 @@ export function DualityRoller() {
             setCourageGain((useStore.getState().pcs.find((p) => p.id === pc.id)?.hope ?? before) - before)
             setCourageClaimed(true)
           }}>{result.success === undefined ? t('Conferma fallimento con Paura: Coraggio +1 Speranza') : t('Coraggio: conferma fallimento finale (+1 Speranza)')}</button>}
-          {pc && !burdenCommitted && !voiceCommitted && !terrorCommitted && !surroundedCommitted && <PrayerToRoll targetId={pc.id} onValue={(value) => rectifyRoll(value, t('Preghiera'))} />}
+          {pc && !ordinaryDamageCommitted && !burdenCommitted && !voiceCommitted && !terrorCommitted && !surroundedCommitted && <PrayerToRoll targetId={pc.id} onValue={(value) => rectifyRoll(value, t('Preghiera'))} />}
           {pc && resultApplied && !reaction && !damage && !burdenCommitted && !voiceCommitted && !terrorCommitted && <AfterRollBenefits key={resultId} pc={pc} magic={primalMagic} primalUsed={rollBenefits.some((k) => k.startsWith('primal-')) || !!moment?.used.some((k) => k.startsWith('primal-'))} onUse={applyAfterRollBenefit} />}
           {pc && lastCommand?.applied && result.success === undefined && result.withHope && !result.crit && pc.classState?.companionSuccessId !== lastCommand.id && <button className="small" onClick={() => {
             if (useStore.getState().lastRoll?.ts !== resultStamp) return setRollProblem(t('Questo non è più l’ultimo tiro: verifica il risultato al tavolo.'))
@@ -1235,10 +1285,10 @@ export function DualityRoller() {
               {pc && !damage && isSlayer(pc) && slayerDamage > 0 && <label><input type="checkbox" checked={rerollDamageOnes} onChange={(e) => setRerollDamageOnes(e.target.checked)} />{t('Rilancia gli 1 dei d6 aggiunti (richiede Specializzazione, 1/riposo lungo)')}</label>}
               {pc && !damage && subclassOf(pc, 'ranger') === 'Apripista' && <label><input type="checkbox" checked={ruthlessDamage} onChange={(e) => setRuthlessDamage(e.target.checked)} />{t('Predatore Spietato: 1 Stress, +1 Competenza per questo danno')}</label>}
               <button
-                disabled={cruelCommitted || surroundedCommitted || !!moment?.used.length || (result.success === undefined && !result.crit && !hitConfirmed)}
+                disabled={inline && ordinaryDamageCommitted || cruelCommitted || surroundedCommitted || !!moment?.used.length || (result.success === undefined && !result.crit && !hitConfirmed)}
                 onClick={rollAttackDamage}
               >
-                {t('Tira danni {damage}', { damage: rolledAttack.damage })}
+                {manualDamage === '' ? t('Tira danni {damage}', { damage: rolledAttack.damage }) : t('Registra danni {amount}', { amount: manualDamage })}
                 {rolledAttack.oil ? t(' +1d8 magico (Olio)') : ''}
                 {result.crit ? t(' (critico: massimo + tiro)') : ''}
               </button>
@@ -1254,7 +1304,9 @@ export function DualityRoller() {
                   if (result.problem) setRollProblem(result.problem)
                 }}>{t('Conferma danno al bersaglio → Stress da Focus / Predatore')}</button>
               </div>}
+              {inline && !damage && <label>{t('Danno totale già tirato al tavolo')}<input aria-label={t('Danno totale già tirato al tavolo')} type="number" min={0} value={manualDamage} onChange={(event) => setManualDamage(event.target.value === '' ? '' : Number(event.target.value))} /><small>{t('Inserisci il totale completo, inclusi critico e bonus confermati. Nessun dado aggiuntivo viene lanciato.')}</small></label>}
               {damage && <DamageTotal damage={damage} type={rolledAttack.type} />}
+              {inline && damage && resultApplied && result.success !== false && (result.success !== undefined || result.crit || hitConfirmed) && rolledAttack.targetId && resultOrigin?.combatId && <EnemyDamageResolution key={`${rolledAttack.id}:${damage.total}`} context={{ eventId: rolledAttack.id, actorId: rolledAttack.pcId, targetId: rolledAttack.targetId, amount: damage.total, damageType: rolledAttack.type, melee: rolledAttack.meleeWeapon, campaignId: originCampaignId, combatId: resultOrigin.combatId }} blocked={cruelCommitted || !!rolledAttack.surrounded || !!rolledAttack.oil || !!rolledAttack.warAdded} />}
               {damage && rolledAttack.warAdded && <small>{t('Componente magica dei d10 della Guerra:')}{' '}{damage.rolls.slice(rolledAttack.warOffset ?? 0, (rolledAttack.warOffset ?? 0) + rolledAttack.warDice).reduce((a, b) => a + b, 0)}{t('. Il resto conserva il tipo di danno dell’attacco; non convertire tutto in fisico.')}</small>}
               {moment?.used.includes('assassin-first-strike') && <small>{t('Primo Colpo: totale raddoppiato; dadi mostrati originali. Combinazione di Colpi esclusa dal raddoppio. Se il danno è misto, raddoppia separatamente ciascuna componente prima delle resistenze.')}</small>}
               {rolledAttack.oilDamage && <small>{t('Olio di Melma Verde: {total} danni magici già inclusi nel totale, compreso il massimo del d8 sul critico. Corroso: −2 a entrambe le soglie finché il GM termina la condizione temporanea.', { total: rolledAttack.oilDamage.total })}</small>}
@@ -1309,7 +1361,7 @@ export function DualityRoller() {
           )}
           {result.outcome && !reaction && <OutcomeGuide outcome={result.outcome} withHope={result.withHope} />}
           {result.outcome && <OutcomeCountdowns outcome={result.outcome} ticked={tickedIds} onTicked={(id) => setTickedIds([...tickedIds, id])} />}
-        </>
+        </fieldset>
       )}
     </div>
   )

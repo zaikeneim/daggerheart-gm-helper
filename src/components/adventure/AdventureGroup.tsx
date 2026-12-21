@@ -1,6 +1,7 @@
 import { adventurePcIds, togglePcInAdventure } from '../../rules/party.ts'
 import { useStore } from '../../store/useStore.ts'
 import type { CampaignAdventure } from '../../types.ts'
+import { t } from '../../i18n/i18n.ts'
 
 /**
  * Gruppo dell'avventura: quali PG della campagna la giocano. Quando l'avventura è in corso,
@@ -14,12 +15,12 @@ export function AdventureGroup({ link }: { link: CampaignAdventure }) {
   const inGroup = (id: string) => !ids || ids.includes(id)
   const all = pcs.map((p) => p.id)
   return (
-    <section className="panel stack tight" aria-label={`Gruppo di ${link.title}`}>
+    <section className="panel stack tight" aria-label={t('Gruppo di {title}', { title: link.title })}>
       <div className="row between">
-        <b>Gruppo dell’avventura</b>
-        <small className="muted">{ids ? `${ids.length} di ${pcs.length} PG` : 'tutti i PG della campagna'}</small>
+        <b>{t('Gruppo dell’avventura')}</b>
+        <small className="muted">{ids ? t('{idsCount} di {pcsCount} PG', { idsCount: ids.length, pcsCount: pcs.length }) : t('tutti i PG della campagna')}</small>
       </div>
-      <div className="row tight" role="group" aria-label="PG che giocano l’avventura">
+      <div className="row tight" role="group" aria-label={t('PG che giocano l’avventura')}>
         {pcs.map((p) => (
           <button
             key={p.id}
@@ -31,19 +32,19 @@ export function AdventureGroup({ link }: { link: CampaignAdventure }) {
               updateCampaignAdventure(link.adventureId, { pcIds: togglePcInAdventure(fresh, p.id, all).pcIds })
             }}
           >
-            {p.name || 'PG senza nome'}
+            {p.name || t('PG senza nome')}
           </button>
         ))}
         {ids && (
           <button className="small ghost" onClick={() => updateCampaignAdventure(link.adventureId, { pcIds: undefined })}>
-            Tutti
+            {t('Tutti')}
           </button>
         )}
       </div>
       <small className="muted">
         {link.status === 'active'
-          ? 'Avventura in corso: al tavolo (sessione, dadi, riposi, scontro, schermo giocatori, Paura iniziale) contano solo i PG scelti. Gli altri restano nella campagna.'
-          : 'Conta quando l’avventura è «In corso».'}
+          ? t('Avventura in corso: al tavolo (sessione, dadi, riposi, scontro, schermo giocatori, Paura iniziale) contano solo i PG scelti. Gli altri restano nella campagna.')
+          : t('Conta quando l’avventura è «In corso».')}
       </small>
     </section>
   )

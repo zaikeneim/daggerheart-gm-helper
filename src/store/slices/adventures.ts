@@ -1,5 +1,6 @@
 /** Avventure collegate alla campagna e archivio delle avventure del browser */
 import { uid, type State, type StoreSet, type StoreGet } from '../core.ts'
+import { t } from '../../i18n/i18n.ts'
 
 export const adventuresSlice = (set: StoreSet, get: StoreGet): Pick<State, 'addCampaignAdventure' | 'updateCampaignAdventure' | 'toggleAdventureScenePlayed' | 'setAdventureSceneNote' | 'removeCampaignAdventure' | 'upsertLibraryAdventure' | 'removeLibraryAdventure'> => ({
   addCampaignAdventure: ({ link, adversaries, environments, trackers }) =>
@@ -50,7 +51,7 @@ export const adventuresSlice = (set: StoreSet, get: StoreGet): Pick<State, 'addC
         ),
       },
     }))
-    if (!played) get().addLog('note', `Scena giocata: ${sceneTitle}`)
+    if (!played) get().addLog('note', t('Scena giocata: {sceneTitle}', { sceneTitle }))
   },
   setAdventureSceneNote: (adventureId, sceneId, text) =>
     set((s) => ({

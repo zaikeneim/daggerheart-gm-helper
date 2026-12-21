@@ -67,6 +67,14 @@ export function t(italian: string, vars?: Vars): string {
 }
 
 /**
+ * Due nomi uguali in una delle due lingue: un nome creato dall'app in italiano e lo stesso nome tradotto.
+ * Serve ai dati salvati che le regole ritrovano per nome (tracciati, risorse): `sameText(tracker.name, 'Gettoni Avvizzimento')`.
+ */
+export function sameText(a: string, b: string): boolean {
+  return a === b || EN[a] === b || EN[b] === a
+}
+
+/**
  * Plurale semplice: `tn(n, '{n} carta', '{n} carte')`. La chiave del dizionario è la forma plurale italiana e la voce
  * inglese ha `one` e `other`. `{n}` è sempre disponibile.
  */

@@ -27,6 +27,7 @@ import { gearFromEntries } from '../../import/campaignBundle.ts'
 import { mappablePlaces, pinNamed } from '../../rules/locationPins.ts'
 import { openCampaignTab } from '../../views/campaignTab.ts'
 import { useMapLinks } from './mapLinks.ts'
+import { t, tn } from '../../i18n/i18n.ts'
 
 const NO_LOCATIONS: CampaignLocation[] = []
 
@@ -67,7 +68,7 @@ export function LocationsPanel() {
     for (const f of Array.from(files)) {
       const text = await documentMarkdown(f)
       if (!/^\s*#\s/m.test(text)) {
-        setMsg(`«${f.name}» non sembra un luogo in Markdown: serve almeno un titolo «# Nome».`)
+        setMsg(t('«{name}» non sembra un luogo in Markdown: serve almeno un titolo «# Nome».', { name: f.name }))
         continue
       }
       added.push(createLocation(text, f.name))
@@ -75,20 +76,20 @@ export function LocationsPanel() {
     if (!added.length) return
     saveLocations([...locations, ...added])
     setOpenId(added[0].id)
-    setMsg(added.length === 1 ? `Luogo «${added[0].name}» importato.` : `${added.length} luoghi importati.`)
+    setMsg(added.length === 1 ? t('Luogo «{name}» importato.', { name: added[0].name }) : t('{addedCount} luoghi importati.', { addedCount: added.length }))
   }
 
   return (
     <div className="stack">
       <section className="panel stack tight">
         <div className="row between">
-          <h3>Luoghi</h3>
+          <h3>{t('Luoghi')}</h3>
           <span className="row tight">
             <button className="small" onClick={() => fileRef.current?.click()}>
-              <Icon name="import" /> Importa (.md, Word, PDF)…
+              <Icon name="import" />{' '}{t('Importa (.md, Word, PDF)…')}
             </button>
-            <button className="small primary" onClick={() => setEditing(createLocation(locationTemplate('Nuovo luogo')))}>
-              + Nuovo luogo
+            <button className="small primary" onClick={() => setEditing(createLocation(locationTemplate(t('Nuovo luogo'))))}>
+              {t('+ Nuovo luogo')}
             </button>
           </span>
           <input
@@ -104,7 +105,7 @@ export function LocationsPanel() {
           />
         </div>
         <small className="muted">
-          Regioni, foreste, città: ogni luogo ha tratti distintivi, principi per il GM, punti di riferimento, insediamenti, fazioni con i loro PNG, momenti di Speranza e Paura da tirare, voci, bottino, avversari e ambienti. Si scrivono in Markdown («# Nome», «## Sezione», «### Voce», elenchi numerati per le tabelle).
+          {t('Regioni, foreste, città: ogni luogo ha tratti distintivi, principi per il GM, punti di riferimento, insediamenti, fazioni con i loro PNG, momenti di Speranza e Paura da tirare, voci, bottino, avversari e ambienti. Si scrivono in Markdown («# Nome», «## Sezione», «### Voce», elenchi numerati per le tabelle).')}
         </small>
         {msg && <small className="tag">{msg}</small>}
         {locations.length > 0 && (
@@ -117,7 +118,7 @@ export function LocationsPanel() {
           </div>
         )}
       </section>
-      {locations.length === 0 && <Empty>Nessun luogo. Importa un file .md oppure creane uno nuovo dal modello.</Empty>}
+      {locations.length === 0 && <Empty>{t('Nessun luogo. Importa un file .md oppure creane uno nuovo dal modello.')}</Empty>}
       {open && <LocationReader key={open.id} location={open} onEdit={() => setEditing(open)} onRemoved={() => setOpenId(null)} />}
       {editing && (
         <LocationEditor
@@ -139,15 +140,15 @@ function LocationEditor({ initial, onClose, onSave }: { initial: CampaignLocatio
   const [markdown, setMarkdown] = useState(initial.markdown)
   const name = parseLocationMarkdown(markdown).name
   return (
-    <Modal title={name || 'Luogo'} onClose={onClose} wide dirty={markdown !== initial.markdown}>
-      <small className="muted">«# Nome», «&gt; sottotitolo», «- Etichetta: valore» per i dati, «## Sezione», «### Voce», «#### Sottovoce». Gli elenchi numerati diventano tabelle da tirare; una voce con «- Motivazione:» è un PNG.</small>
-      <textarea className="mono" rows={24} value={markdown} onChange={(e) => setMarkdown(e.target.value)} aria-label="Testo del luogo in Markdown" />
+    <Modal title={name || t('Luogo')} onClose={onClose} wide dirty={markdown !== initial.markdown}>
+      <small className="muted">{t('«# Nome», «> sottotitolo», «- Etichetta: valore» per i dati, «## Sezione», «### Voce», «#### Sottovoce». Gli elenchi numerati diventano tabelle da tirare; una voce con «- Motivazione:» è un PNG.')}</small>
+      <textarea className="mono" rows={24} value={markdown} onChange={(e) => setMarkdown(e.target.value)} aria-label={t('Testo del luogo in Markdown')} />
       <div className="row tight">
         <button className="primary" disabled={!markdown.trim()} onClick={() => onSave({ ...initial, markdown, name: name || initial.name })}>
-          Salva
+          {t('Salva')}
         </button>
         <button className="ghost" onClick={onClose}>
-          Annulla
+          {t('Annulla')}
         </button>
       </div>
     </Modal>
@@ -162,11 +163,11 @@ function LocationReader({ location, onEdit, onRemoved }: { location: CampaignLoc
   const gear = useMemo(() => gearFromEntries(doc.sections.filter((s) => s.kind === 'loot').flatMap((s) => s.entries), `loc~${location.id}`), [doc, location.id])
   const gearCount = gear.loot.length + gear.weapons.length + gear.armors.length
   const compendiumLabel = [
-    adversaries.length && `${adversaries.length} avversari`,
-    environments.length && `${environments.length} ambienti`,
-    gear.weapons.length && `${gear.weapons.length} ${gear.weapons.length === 1 ? 'arma' : 'armi'}`,
-    gear.armors.length && `${gear.armors.length} ${gear.armors.length === 1 ? 'armatura' : 'armature'}`,
-    gear.loot.length && `${gear.loot.length} ${gear.loot.length === 1 ? 'oggetto' : 'oggetti'}`,
+    adversaries.length && tn(adversaries.length, '{n} avversario', '{n} avversari'),
+    environments.length && tn(environments.length, '{n} ambiente', '{n} ambienti'),
+    gear.weapons.length && tn(gear.weapons.length, '{n} arma', '{n} armi'),
+    gear.armors.length && tn(gear.armors.length, '{n} armatura', '{n} armature'),
+    gear.loot.length && tn(gear.loot.length, '{n} oggetto', '{n} oggetti'),
   ]
     .filter(Boolean)
     .join(', ')
@@ -182,28 +183,28 @@ function LocationReader({ location, onEdit, onRemoved }: { location: CampaignLoc
   function addNpc(entry: LocationEntry, where: string) {
     const list = campaignNpcs ?? []
     if (list.some((n) => n.name === entry.title)) {
-      setMsg(`${entry.title} è già tra i PNG della campagna.`)
+      setMsg(t('{title} è già tra i PNG della campagna.', { title: entry.title }))
       return
     }
     useStore.getState().setCampaign({ npcs: [...list, npcFromEntry(entry, uid('npc'), where)] })
-    setMsg(`${entry.title} aggiunto ai PNG della campagna.`)
+    setMsg(t('{title} aggiunto ai PNG della campagna.', { title: entry.title }))
   }
 
   function addAllNpcs() {
     const list = campaignNpcs ?? []
     const fresh = npcs.filter((n) => !list.some((x) => x.name === n.entry.title)).map((n) => npcFromEntry(n.entry, uid('npc'), n.where))
     useStore.getState().setCampaign({ npcs: [...list, ...fresh] })
-    setMsg(fresh.length ? `${fresh.length} PNG aggiunti alla campagna.` : 'Tutti i PNG del luogo sono già nella campagna.')
+    setMsg(fresh.length ? t('{freshCount} PNG aggiunti alla campagna.', { freshCount: fresh.length }) : t('Tutti i PNG del luogo sono già nella campagna.'))
   }
 
   function addTable(title: string, items: string[]) {
-    const t = randomTableFrom(title, items, uid('tab'), name)
-    if (campaignTables.some((x) => x.name === t.name)) {
-      setMsg(`La tabella «${t.name}» è già negli Strumenti della campagna.`)
+    const item = randomTableFrom(title, items, uid('tab'), name)
+    if (campaignTables.some((x) => x.name === item.name)) {
+      setMsg(t('La tabella «{name}» è già negli Strumenti della campagna.', { name: item.name }))
       return
     }
-    useStore.getState().setCampaign({ tables: [...campaignTables, t] })
-    setMsg(`Tabella «${t.name}» aggiunta agli Strumenti della campagna.`)
+    useStore.getState().setCampaign({ tables: [...campaignTables, item] })
+    setMsg(t('Tabella «{name}» aggiunta agli Strumenti della campagna.', { name: item.name }))
   }
 
   function addToCompendium() {
@@ -213,7 +214,7 @@ function LocationReader({ location, onEdit, onRemoved }: { location: CampaignLoc
     // la versione nuova sostituisce quella con lo stesso id
     const merge = <T extends { id: string }>(list: T[], add: T[]) => [...list.filter((x) => !add.some((a) => a.id === x.id)), ...add]
     if (gearCount) useStore.setState((s) => ({ loot: merge(s.loot, gear.loot), weapons: merge(s.weapons, gear.weapons), armors: merge(s.armors, gear.armors) }))
-    setMsg(`Nel compendio da ${name}: ${compendiumLabel}.`)
+    setMsg(t('Nel compendio da {name}: {compendiumLabel}.', { name, compendiumLabel }))
   }
 
   return (
@@ -225,16 +226,16 @@ function LocationReader({ location, onEdit, onRemoved }: { location: CampaignLoc
         </div>
         <span className="row tight">
           <button className="small" onClick={onEdit}>
-            <Icon name="edit" /> Modifica
+            <Icon name="edit" />{' '}{t('Modifica')}
           </button>
           <button className="small ghost" onClick={() => downloadText(`${name}.md`, location.markdown, 'text/markdown;charset=utf-8')}>
-            <Icon name="download" /> Esporta .md
+            <Icon name="download" />{' '}{t('Esporta .md')}
           </button>
           <button
             className="small ghost"
-            aria-label={`Elimina ${name}`}
+            aria-label={t('Elimina {name}', { name })}
             onClick={async () => {
-              if (!(await confirmDialog({ title: `Eliminare «${name}» dalla campagna?`, message: 'PNG, tabelle e avversari già aggiunti restano.', confirmLabel: 'Elimina', danger: true }))) return
+              if (!(await confirmDialog({ title: t('Eliminare «{name}» dalla campagna?', { name }), message: t('PNG, tabelle e avversari già aggiunti restano.'), confirmLabel: t('Elimina'), danger: true }))) return
               saveLocations((useStore.getState().campaign.locations ?? []).filter((l) => l.id !== location.id))
               onRemoved()
             }}
@@ -248,20 +249,20 @@ function LocationReader({ location, onEdit, onRemoved }: { location: CampaignLoc
 
       {(tables.length > 0 || npcs.length > 0 || adversaries.length + environments.length > 0) && (
         <div className="panel inset stack tight">
-          <b>Al tavolo</b>
-          {tables.map((t) => (
-            <RollableTable key={t.title} title={t.title} items={t.items} onAdd={() => addTable(t.title, t.items)} />
+          <b>{t('Al tavolo')}</b>
+          {tables.map((item) => (
+            <RollableTable key={item.title} title={item.title} items={item.items} onAdd={() => addTable(item.title, item.items)} />
           ))}
           <div className="row tight">
             {npcs.length > 0 && (
               <button className="small" onClick={addAllNpcs}>
-                + {npcs.length} PNG nella campagna
+                + {t('{npcsCount} PNG nella campagna', { npcsCount: npcs.length })}
               </button>
             )}
             {adversaries.length + environments.length + gearCount > 0 && (
               <button className="small" onClick={addToCompendium}>
-                + {compendiumLabel} nel compendio
-                {inCompendium > 0 && ' (aggiorna)'}
+                + {t('{compendiumLabel} nel compendio', { compendiumLabel })}
+                {inCompendium > 0 && t(' (aggiorna)')}
               </button>
             )}
           </div>
@@ -275,10 +276,10 @@ function LocationReader({ location, onEdit, onRemoved }: { location: CampaignLoc
         <SectionView key={`${s.title}-${i}`} section={s} location={location.id} doc={doc} onNpc={addNpc} />
       ))}
 
-      <Field label="Note del GM su questo luogo (non entrano nel file .md)">
+      <Field label={t('Note del GM su questo luogo (non entrano nel file .md)')}>
         <textarea rows={3} value={location.notes} onChange={(e) => patchLocation(location.id, { notes: e.target.value })} />
       </Field>
-      {location.fileName && <small className="muted">Importato da {location.fileName}</small>}
+      {location.fileName && <small className="muted">{t('Importato da {fileName}', { fileName: location.fileName })}</small>}
     </section>
   )
 }
@@ -298,8 +299,8 @@ function RollableTable({ title, items, onAdd }: { title: string; items: string[]
         >
           <Icon name="dice" /> {title} (d{items.length})
         </button>
-        <button className="small ghost" onClick={onAdd} title="Copia la tabella negli Strumenti della campagna">
-          + Strumenti
+        <button className="small ghost" onClick={onAdd} title={t('Copia la tabella negli Strumenti della campagna')}>
+          {t('+ Strumenti')}
         </button>
       </div>
       {roll !== null && (
@@ -378,8 +379,8 @@ function EntryView({ entry, where, onNpc, depth }: { entry: LocationEntry; where
       <div className="row between">
         <Title>{entry.title}</Title>
         {npc && (
-          <button className="small ghost" onClick={() => onNpc(entry, where)} title="Aggiungi ai PNG importanti della campagna">
-            + PNG
+          <button className="small ghost" onClick={() => onNpc(entry, where)} title={t('Aggiungi ai PNG importanti della campagna')}>
+            {t('+ PNG')}
           </button>
         )}
       </div>
@@ -423,10 +424,10 @@ function PlacesOnMap({ doc, fallbackName }: { doc: LocationDoc; fallbackName: st
   return (
     <details className="location-section">
       <summary>
-        <b>Sulla mappa</b> <span className="muted">({places.filter((p) => pinNamed(p.name, pins)).length} di {places.length})</span>
+        <b>{t('Sulla mappa')}</b> <span className="muted">({t('{count} di {placesCount}', { count: places.filter((p) => pinNamed(p.name, pins)).length, placesCount: places.length })})</span>
       </summary>
       <div className="stack tight">
-        {!hasMap && <small className="muted">Carica prima un’immagine in Campagna → Mappa.</small>}
+        {!hasMap && <small className="muted">{t('Carica prima un’immagine in Campagna → Mappa.')}</small>}
         {places.map((p) => {
           const pin = pinNamed(p.name, pins)
           return (
@@ -435,7 +436,7 @@ function PlacesOnMap({ doc, fallbackName }: { doc: LocationDoc; fallbackName: st
                 {p.name} {p.section && <small className="muted">· {p.section}</small>}
               </span>
               {pin ? (
-                <small className="tag">sulla mappa{pin.revealed === false ? ' · nascosto' : ''}</small>
+                <small className="tag">{t('sulla mappa')}{pin.revealed === false ? t(' · nascosto') : ''}</small>
               ) : (
                 <button
                   className="small ghost"
@@ -445,7 +446,7 @@ function PlacesOnMap({ doc, fallbackName }: { doc: LocationDoc; fallbackName: st
                     openCampaignTab('map')
                   }}
                 >
-                  Posiziona sulla mappa
+                  {t('Posiziona sulla mappa')}
                 </button>
               )}
             </div>

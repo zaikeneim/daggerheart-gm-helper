@@ -10,6 +10,7 @@ import { blankAdversary, blankEnvironment } from './factories.ts'
 import { applyEnvironmentAction, environmentCommandStamp } from './environmentActions.ts'
 import { PERSIST_KEY, newPc, useStore } from './useStore.ts'
 import { undoLast, useUndo } from './undo.ts'
+import { useSaveStatus } from './safeStorage.ts'
 
 const { documents, readAdventure } = vi.hoisted(() => ({ documents: new Map<string, Adventure>(), readAdventure: vi.fn() }))
 vi.mock('../storage/adventureStore.ts', () => ({ loadAdventure: readAdventure }))
@@ -40,6 +41,7 @@ function seedEmbeddedSource() {
 }
 
 beforeEach(() => {
+  useSaveStatus.setState({ failed: false })
   documents.clear()
   readAdventure.mockReset()
   readAdventure.mockImplementation(async (id: string) => documents.get(id) ?? null)
@@ -176,5 +178,50 @@ describe('environment action store transaction', () => {
     expect(await applyEnvironmentAction(command(), expected)).toBeTruthy()
     expect(table()).toEqual(after)
     expect(useUndo.getState().steps).toHaveLength(1)
+  })
+
+  it('rejects the same event with a fresh stamp and retains journal history when undo restores consequences', async () => {
+    expect(await applyEnvironmentAction(command(), environmentCommandStamp(), undefined, 'live-event')).toBeNull()
+    const after = table()
+    expect(after.log[0].id).toBe('environment:live-event')
+    expect(await applyEnvironmentAction(command(), environmentCommandStamp(), undefined, 'live-event')).toContain('già applicata')
+    expect(table()).toEqual(after)
+    undoLast(useStore)
+    expect(useStore.getState().fear).toBe(5)
+    expect(useStore.getState().log.some((entry) => entry.id === 'environment:live-event')).toBe(true)
+    expect(useUndo.getState().steps).toHaveLength(0)
+  })
+
+  it('uses the guarded current encounter snapshot when its environment is not in the catalog', async () => {
+    const provided = useStore.getState().environments[0]
+    useStore.setState({ environments: [], combat: { ...useStore.getState().combat!, environment: provided } })
+    expect(await applyEnvironmentAction(command(), environmentCommandStamp(), provided, 'encounter-env')).toBeNull()
+    expect(useStore.getState().fear).toBe(3)
+    expect(readAdventure).not.toHaveBeenCalled()
+  })
+
+  it('blocks a known saving failure without changing the table', async () => {
+    useSaveStatus.setState({ failed: true })
+    const before = table()
+    expect(await applyEnvironmentAction(command(), environmentCommandStamp())).toContain('Salvataggio fallito')
+    expect(table()).toEqual(before)
+  })
+
+  it('rejects a dead effect recipient without paying any linked consequence', async () => {
+    useStore.setState({ pcs: useStore.getState().pcs.map((pc) => ({ ...pc, dead: true })) })
+    const before = table()
+    expect(await applyEnvironmentAction(command(), environmentCommandStamp())).toContain('destinatario')
+    expect(table()).toEqual(before)
+  })
+
+  it('reports a persistence failure instead of confirming the command', async () => {
+    const expected = environmentCommandStamp()
+    const original = localStorage.setItem.bind(localStorage)
+    vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+      if (key.startsWith(PERSIST_KEY)) throw new DOMException('Full', 'QuotaExceededError')
+      original(key, value)
+    })
+    try { expect(await applyEnvironmentAction(command(), expected)).toContain('Salvataggio fallito') }
+    finally { vi.restoreAllMocks(); useSaveStatus.setState({ failed: false }) }
   })
 })
