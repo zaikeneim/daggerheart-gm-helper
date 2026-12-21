@@ -29,10 +29,13 @@ import './sessionWorkspace.css'
 import { NO_NPCS } from '../rules/npcs.ts'
 import { DEFAULT_PANELS, OPTIONAL_PANELS, PANEL_KEY, PANEL_NAMES, readSessionPanels, type SessionPanel, type SessionPanels } from './sessionPanels.ts'
 import { t } from '../i18n/i18n.ts'
+import { useTableUi } from '../features/table/actions/tableUi.ts'
+import { TableActors } from '../features/table/components/TableActors.tsx'
 
 const CountdownEditor = lazy(() => import('./CountdownView.tsx').then((module) => ({ default: module.CountdownEditor })))
 
 export function SessionView({ go, openRules }: { go: (v: View) => void; openRules?: () => void }) {
+  const layout = useTableUi((s) => s.layout)
   const pcs = usePcsInPlay()
   const countdowns = useStore((s) => s.countdowns)
   const log = useStore((s) => s.log)
@@ -163,7 +166,7 @@ export function SessionView({ go, openRules }: { go: (v: View) => void; openRule
             {t('Nessun personaggio.')}{' '}<button onClick={() => go('party')}>{t('Crea il primo PG')}</button>
           </Empty>
         ) : (
-          <div className="session-pc-grid">
+          layout === 'compact' ? <TableActors /> : <div className="session-pc-grid">
             {pcs.map((pc) => (
               <PcQuickCard key={pc.id} pc={pc} compact onDeathMove={(pc) => setDeathPcId(pc.id)} />
             ))}

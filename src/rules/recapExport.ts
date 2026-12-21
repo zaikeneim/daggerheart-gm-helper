@@ -1,4 +1,5 @@
 import type { CampaignHistoryEntry } from '../types.ts'
+import { t } from '../i18n/i18n.ts'
 
 export type PublicHistoryEntry = Pick<CampaignHistoryEntry, 'session' | 'title' | 'playerRecap'>
 
@@ -12,7 +13,7 @@ export function escapeMarkdownHeader(text: string): string {
 export function formatEntryTitle(session: number, rawTitle: string): string {
   const title = rawTitle.trim().replace(/^#+\s*/, '')
   if (!title || title.toLowerCase() === `sessione ${session}`) {
-    return `Sessione ${session}`
+    return t('Sessione {session}', { session })
   }
   if (
     title.toLowerCase().startsWith(`sessione ${session} — `) ||
@@ -21,7 +22,7 @@ export function formatEntryTitle(session: number, rawTitle: string): string {
   ) {
     return title
   }
-  return `Sessione ${session} — ${title}`
+  return t('Sessione {session} — {title}', { session, title })
 }
 
 /** Formatta un singolo recap per la condivisione rapida in chat (testo semplice) */
@@ -61,12 +62,12 @@ export function journalMarkdown(
   })
 
   const headerTitle = campaignName.trim()
-    ? `Diario della campagna: ${escapeMarkdownHeader(campaignName.trim())}`
-    : 'Diario della campagna'
+    ? t('Diario della campagna: {escapeMarkdownHeader}', { escapeMarkdownHeader: escapeMarkdownHeader(campaignName.trim()) })
+    : t('Diario della campagna')
   const sections = sorted.map((e) => recapToMarkdown(e))
 
   if (sections.length === 0) {
-    return `# ${headerTitle}\n\n(Nessun recap disponibile)`
+    return t('# {headerTitle}\n\n(Nessun recap disponibile)', { headerTitle })
   }
 
   return `# ${headerTitle}\n\n${sections.join('\n\n---\n\n')}`

@@ -15,6 +15,7 @@ import { useMapLinks } from './mapLinks.ts'
 import { atmosphereOf, pinLinkKey } from '../../audio/atmosphere.ts'
 import { playMood } from '../../audio/engine.ts'
 import { Icon } from '../ui/Icon.tsx'
+import { t } from '../../i18n/i18n.ts'
 
 export function MapPanel() {
   const campaign = useStore((s) => s.campaign)
@@ -64,17 +65,17 @@ export function MapPanel() {
   return (
     <div className="stack">
       <div className="row between">
-        <small className="muted">Clicca sulla mappa per aggiungere un luogo: costruitela insieme ai giocatori durante la sessione zero.</small>
+        <small className="muted">{t('Clicca sulla mappa per aggiungere un luogo: costruitela insieme ai giocatori durante la sessione zero.')}</small>
         <span className="row tight">
           {frameMapKey && frameMapKey !== campaign.mapKey && (
             <button className="small" onClick={() => setCampaign({ mapKey: frameMapKey })}>
-              Usa la mappa del modello
+              {t('Usa la mappa del modello')}
             </button>
           )}
           <button className="small" onClick={() => fileRef.current?.click()}>
-            Carica un'immagine…
+            {t('Carica un\'immagine…')}
           </button>
-          <DocumentImageImport label="Importa da PDF o Word…" onImport={upload} />
+          <DocumentImageImport label={t('Importa da PDF o Word…')} onImport={upload} />
           <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => upload(e.target.files?.[0])} />
         </span>
       </div>
@@ -82,42 +83,42 @@ export function MapPanel() {
       {placing && (
         <div className="callout row between" role="status">
           <span>
-            Clicca sulla mappa dove si trova <b>{placing.label}</b>: il segnaposto resta nascosto ai giocatori.
+            {t('Clicca sulla mappa dove si trova')}{' '}<b>{placing.label}</b>{t(': il segnaposto resta nascosto ai giocatori.')}
           </span>
           <button className="small ghost" onClick={() => useMapLinks.setState({ placing: null })}>
-            Annulla
+            {t('Annulla')}
           </button>
         </div>
       )}
       {url && <div className="stack tight map-pointer-tools">
         <div className="row tight">
-          <button className={`small ${pointerMode ? 'active' : ''}`} aria-pressed={pointerMode} disabled={!canPoint && !pointerMode} onClick={() => { setPointerMode(!pointerMode); setPointerProblem('') }}>{pointerMode ? 'Termina puntatore' : 'Indica sulla mappa'}</button>
-          <small className="muted">{canPoint ? 'Puntatore pubblico per 5 secondi. Non rivela i luoghi nascosti.' : 'Disponibile quando questa mappa è già mostrata ai giocatori, senza schermo nero o richieste a tutta pagina.'}</small>
+          <button className={`small ${pointerMode ? 'active' : ''}`} aria-pressed={pointerMode} disabled={!canPoint && !pointerMode} onClick={() => { setPointerMode(!pointerMode); setPointerProblem('') }}>{pointerMode ? t('Termina puntatore') : t('Indica sulla mappa')}</button>
+          <small className="muted">{canPoint ? t('Puntatore pubblico per 5 secondi. Non rivela i luoghi nascosti.') : t('Disponibile quando questa mappa è già mostrata ai giocatori, senza schermo nero o richieste a tutta pagina.')}</small>
         </div>
         {pointerMode && <div className="row tight">
-          <small>Clicca sulla mappa, oppure indica le coordinate percentuali:</small>
-          <Field label="Puntatore X (%)"><input type="number" min={0} max={100} value={pointerX} onChange={(e) => setPointerX(Number(e.target.value))} /></Field>
-          <Field label="Puntatore Y (%)"><input type="number" min={0} max={100} value={pointerY} onChange={(e) => setPointerY(Number(e.target.value))} /></Field>
-          <button className="small" disabled={!canPoint} onClick={() => setPointerProblem(pointAtMap(campaign.mapKey, pointerX, pointerY) ?? '')}>Indica posizione ai giocatori</button>
-          <small role="status">Modalità puntatore: i clic non creano o modificano luoghi.</small>
+          <small>{t('Clicca sulla mappa, oppure indica le coordinate percentuali:')}</small>
+          <Field label={t('Puntatore X (%)')}><input type="number" min={0} max={100} value={pointerX} onChange={(e) => setPointerX(Number(e.target.value))} /></Field>
+          <Field label={t('Puntatore Y (%)')}><input type="number" min={0} max={100} value={pointerY} onChange={(e) => setPointerY(Number(e.target.value))} /></Field>
+          <button className="small" disabled={!canPoint} onClick={() => setPointerProblem(pointAtMap(campaign.mapKey, pointerX, pointerY) ?? '')}>{t('Indica posizione ai giocatori')}</button>
+          <small role="status">{t('Modalità puntatore: i clic non creano o modificano luoghi.')}</small>
         </div>}
         {pointerProblem && <small role="alert">{pointerProblem}</small>}
       </div>}
 
       {!campaign.mapKey || missing ? (
         <Empty>
-          {missing ? "L'immagine della mappa non è più in questo browser." : 'Nessuna mappa.'} Importa il manuale (le mappe dei modelli arrivano con il PDF) oppure carica un'immagine tua.
+          {missing ? t('L\'immagine della mappa non è più in questo browser.') : t('Nessuna mappa.')}{' '}{t('Importa il manuale (le mappe dei modelli arrivano con il PDF) oppure carica un\'immagine tua.')}
         </Empty>
       ) : url ? (
         <div className="map-layout">
           <div className="map-wrap" onClick={addPin}>
-            <img src={url} alt="Mappa della campagna" draggable={false} />
+            <img src={url} alt={t('Mappa della campagna')} draggable={false} />
             {campaign.pins.map((p) => (
               <span
                 key={p.id}
                 className={`map-pin ${selected === p.id ? 'selected' : ''} ${isPinRevealed(p) ? '' : 'pin-hidden'}`}
                 style={{ left: `${p.x}%`, top: `${p.y}%` }}
-                title={`${p.note}${isPinRevealed(p) ? '' : ' (nascosto ai giocatori)'}`.trim()}
+                title={`${p.note}${isPinRevealed(p) ? '' : t(' (nascosto ai giocatori)')}`.trim()}
                 onClick={() => { if (!pointerMode) setSelected(selected === p.id ? null : p.id) }}
                 onDoubleClick={() => { if (!pointerMode) setEditing(p) }}
               >
@@ -127,8 +128,8 @@ export function MapPanel() {
             <MapPointerMarker key={screen.mapPointer?.id} settings={screen} mapKey={campaign.mapKey} />
           </div>
           <aside className="stack tight">
-            <h3>Luoghi ({campaign.pins.length})</h3>
-            {campaign.pins.length === 0 && <p className="muted">Nessun luogo segnato.</p>}
+            <h3>{t('Luoghi ({pinsCount})', { pinsCount: campaign.pins.length })}</h3>
+            {campaign.pins.length === 0 && <p className="muted">{t('Nessun luogo segnato.')}</p>}
             {campaign.pins.map((p) => (
               <div key={p.id} className={`card ${selected === p.id ? 'selected' : ''}`} style={{ padding: '0.4rem 0.6rem' }} onClick={() => setSelected(p.id)}>
                 <div className="row between">
@@ -137,19 +138,19 @@ export function MapPanel() {
                     <button
                       className={`small ${isPinRevealed(p) ? 'active' : 'ghost'}`}
                       aria-pressed={isPinRevealed(p)}
-                      aria-label={`${p.label}: visibile ai giocatori`}
-                      title={isPinRevealed(p) ? 'Visibile sullo schermo giocatori: clic per nasconderlo' : 'Nascosto ai giocatori: clic per rivelarlo'}
+                      aria-label={t('{label}: visibile ai giocatori', { label: p.label })}
+                      title={isPinRevealed(p) ? t('Visibile sullo schermo giocatori: clic per nasconderlo') : t('Nascosto ai giocatori: clic per rivelarlo')}
                       onClick={(e) => {
                         e.stopPropagation()
                         setCampaign({ pins: campaign.pins.map((x) => (x.id === p.id ? { ...x, revealed: !isPinRevealed(p) } : x)) })
                       }}
                     >
-                      {isPinRevealed(p) ? 'Rivelato' : 'Nascosto'}
+                      {isPinRevealed(p) ? t('Rivelato') : t('Nascosto')}
                     </button>
                     <button className="small ghost" onClick={() => setEditing(p)}>
-                      Modifica
+                      {t('Modifica')}
                     </button>
-                    <button className="small ghost" onClick={() => setCampaign({ pins: campaign.pins.filter((x) => x.id !== p.id) })} aria-label={`Rimuovi ${p.label}`}>
+                    <button className="small ghost" onClick={() => setCampaign({ pins: campaign.pins.filter((x) => x.id !== p.id) })} aria-label={t('Rimuovi {label}', { label: p.label })}>
                       <Icon name="close" />
                     </button>
                   </span>
@@ -162,7 +163,7 @@ export function MapPanel() {
           </aside>
         </div>
       ) : (
-        <p className="muted">Caricamento della mappa…</p>
+        <p className="muted">{t('Caricamento della mappa…')}</p>
       )}
       {editing && <PinModal pin={editing} onSave={savePin} onClose={() => setEditing(null)} />}
     </div>
@@ -172,21 +173,21 @@ export function MapPanel() {
 function PinModal({ pin, onSave, onClose }: { pin: MapPin; onSave: (p: MapPin) => void; onClose: () => void }) {
   const [p, setP] = useState(pin)
   return (
-    <Modal title={pin.id ? 'Modifica luogo' : 'Nuovo luogo'} onClose={onClose}>
-      <Field label="Nome">
+    <Modal title={pin.id ? t('Modifica luogo') : t('Nuovo luogo')} onClose={onClose}>
+      <Field label={t('Nome')}>
         <input autoFocus value={p.label} onChange={(e) => setP({ ...p, label: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && p.label.trim() && onSave(p)} />
       </Field>
-      <Field label="Note (chi l'ha proposto, cosa c'è, segreti…)">
+      <Field label={t('Note (chi l\'ha proposto, cosa c\'è, segreti…)')}>
         <textarea rows={3} value={p.note} onChange={(e) => setP({ ...p, note: e.target.value })} />
       </Field>
       <label>
-        <input type="checkbox" checked={isPinRevealed(p)} onChange={(e) => setP({ ...p, revealed: e.target.checked })} /> Rivelato ai giocatori (solo il nome, mai le note)
+        <input type="checkbox" checked={isPinRevealed(p)} onChange={(e) => setP({ ...p, revealed: e.target.checked })} />{' '}{t('Rivelato ai giocatori (solo il nome, mai le note)')}
       </label>
       <div className="row">
         <button className="primary" disabled={!p.label.trim()} onClick={() => onSave(p)}>
-          Salva
+          {t('Salva')}
         </button>
-        <button onClick={onClose}>Annulla</button>
+        <button onClick={onClose}>{t('Annulla')}</button>
       </div>
     </Modal>
   )
@@ -206,7 +207,7 @@ function PinMood({ pin }: { pin: MapPin }) {
         void playMood(mood.id)
       }}
     >
-      <Icon name="music" /> Atmosfera «{mood.name}»
+      <Icon name="music" />{' '}{t('Atmosfera «{name}', { name: mood.name })}»
     </button>
   )
 }
@@ -225,7 +226,7 @@ function PinLocationLink({ pin }: { pin: MapPin }) {
         openCampaignTab('locations')
       }}
     >
-      Apri il luogo «{location.name}»
+      {t('Apri il luogo «{name}', { name: location.name })}»
     </button>
   )
 }

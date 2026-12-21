@@ -14,6 +14,12 @@ import { goldToHandfuls } from './equipment.ts'
 import { currentSessionEvents } from './sessionLog.ts'
 import { sessionStats } from './sessionStats.ts'
 import { conditionsOf } from './effects.ts'
+import { t } from '../i18n/i18n.ts'
+
+
+/** Le note «Scena giocata: …» del registro, scritte con l'app in italiano o in inglese */
+const PLAYED_PREFIXES = ['Scena giocata: ', t('Scena giocata: ')]
+const playedPrefix = (text: string) => PLAYED_PREFIXES.find((prefix) => text.startsWith(prefix))
 
 export interface SnapshotStateSource {
   fear: number
@@ -53,8 +59,8 @@ export function takeSnapshot(state: SnapshotStateSource, sceneTitles: Record<str
       ...(sceneTitles[a.adventureId] ? { playedSceneTitles: Object.fromEntries(a.playedSceneIds.filter((id) => sceneTitles[a.adventureId][id]).map((id) => [id, sceneTitles[a.adventureId][id]])) } : {}),
     })) } : {}),
     ...(state.log ? { playedScenes: currentSessionEvents(state.log)
-      .filter((e) => e.kind === 'note' && e.text.startsWith('Scena giocata: '))
-      .map((e) => e.text.slice('Scena giocata: '.length)) } : {}),
+      .filter((e) => e.kind === 'note' && playedPrefix(e.text) !== undefined)
+      .map((e) => e.text.slice(playedPrefix(e.text)!.length)) } : {}),
     fear: state.fear,
     pcs: state.pcs.map((pc): SessionSnapshotPc => ({
       id: pc.id,

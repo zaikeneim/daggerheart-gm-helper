@@ -4,6 +4,7 @@ import { notifyUndoable } from '../components/ui/undoActions.ts'
 import { rollCommandProblem, rollCommandStamp } from './rollCommandGuard.ts'
 import { withRitualUndo } from './undo.ts'
 import { type State, useStore } from './useStore.ts'
+import { t } from '../i18n/i18n.ts'
 
 export interface RitualChange {
   state?: RitualsState
@@ -23,11 +24,11 @@ export function runRitualAction(action: (state: State) => RitualChange): string 
   const before = useStore.getState()
   const result = action(before)
   if (result.problem) return result.problem
-  if (!result.state) return 'Nessuna modifica rituale da salvare.'
+  if (!result.state) return t('Nessuna modifica rituale da salvare.')
   const issue = ritualStateProblem(result.state) ?? rollCommandProblem(expected)
   if (issue) return issue
-  if (result.fearDelta !== undefined && (!Number.isSafeInteger(result.fearDelta) || result.fearDelta < 0)) return 'Variazione di Paura rituale non valida.'
-  const note = result.note ?? 'Rituali di Dominio aggiornati.'
+  if (result.fearDelta !== undefined && (!Number.isSafeInteger(result.fearDelta) || result.fearDelta < 0)) return t('Variazione di Paura rituale non valida.')
+  const note = result.note ?? t('Rituali di Dominio aggiornati.')
   withRitualUndo(() => {
     useStore.setState({
       campaign: { ...before.campaign, domainRituals: result.state },

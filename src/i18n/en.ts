@@ -10,6 +10,8 @@ import { PC_EN } from './en/pc.ts'
 import { SHELL_EN } from './en/shell.ts'
 import { RULES_EN } from './en/rules.ts'
 import { COMPENDIUM_EN } from './en/compendium.ts'
+import { TABLE_EN } from './en/table.ts'
+import { CAMPAIGN_EN } from './en/campaign.ts'
 
 export type Translation = string | { one: string; other: string }
 
@@ -21,6 +23,8 @@ export const EN_PARTS: Record<string, Record<string, Translation>> = {
   pc: PC_EN,
   rules: RULES_EN,
   compendium: COMPENDIUM_EN,
+  table: TABLE_EN,
+  campaign: CAMPAIGN_EN,
 }
 
 export const EN: Record<string, Translation> = Object.assign({}, ...Object.values(EN_PARTS))

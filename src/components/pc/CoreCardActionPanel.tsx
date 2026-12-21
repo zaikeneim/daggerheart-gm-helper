@@ -41,7 +41,7 @@ function Reaction({ reaction }: { reaction?: CoreCardReaction }) {
   </div>
 }
 
-function CoreCardDialog({ pcId, cardId, cardKey, onClose }: { pcId: string; cardId: string; cardKey: CoreCardKey; onClose: () => void }) {
+function CoreCardDialog({ pcId, cardId, cardKey, onClose, inline = false }: { pcId: string; cardId: string; cardKey: CoreCardKey; onClose: () => void; inline?: boolean }) {
   // La conferma dipende dall'intero tavolo, compresi Paura, log e campagna attiva.
   const table = useStore(), { pcs, combat } = table
   const campaignId = useRef(table.activeCampaignId)
@@ -134,8 +134,8 @@ function CoreCardDialog({ pcId, cardId, cardKey, onClose }: { pcId: string; card
       ? { kind: 'damage', ownerId: targetId, targetId, enemyId: ongoing?.enemyId, amount: number(amount), eventId: eventId.current }
       : { kind: 'damage', ownerId: pcId, targetId: summon?.id, amount: number(amount), targeted: true, eventId: eventId.current }
   const diceHint = action === 'SigilSpend' ? t('{tokens}d8 del Sigillo', { tokens: ongoing?.tokens ?? 0 }) : action === 'ChainLightning' ? t('2d8 del danno magico') : action === 'FamiliarDamage' ? t('1d6 del famiglio') : summon?.kind === 'construct' ? t('2d10 del Costrutto (il +3 si aggiunge automaticamente)') : t('D6 dello Spirito: un dado per ogni punto del tratto da Incantatore')
-  return <Modal title={t('Usa {n}', { n: card?.card.name ?? 'carta dominio' })} onClose={onClose} wide>
-    <form className="stack" noValidate onChangeCapture={() => { setConfirmed(false); setProblem('') }} onSubmit={(event) => {
+  const title = t('Usa {n}', { n: card?.card.name ?? 'carta dominio' })
+  const controls = <form className="stack" noValidate onChangeCapture={() => { setConfirmed(false); setProblem('') }} onSubmit={(event) => {
       event.preventDefault()
       if (reloading || tableProblem) return
       if (!confirmed) return setProblem(t('Conferma prima i presupposti della carta e l’evento da risolvere.'))
@@ -216,15 +216,15 @@ function CoreCardDialog({ pcId, cardId, cardKey, onClose }: { pcId: string; card
       {result && <section className="stack tight" aria-label={t('Ultimo risultato della carta')}><p role="status">{result.note}</p><Reaction reaction={result.reaction} /></section>}
       <div className="row between"><button type="button" onClick={onClose}>{t('Chiudi')}</button><button className="primary" type="submit" disabled={reloading || !!tableProblem || !confirmed || !action}>{t('Conferma azione della carta')}</button></div>
     </form>
-  </Modal>
+  return inline ? <section className="stack" aria-label={title}><h3>{title}</h3>{controls}</section> : <Modal title={title} onClose={onClose} wide>{controls}</Modal>
 }
 
-export function CoreCardActionPanel({ pcId, cardId }: { pcId: string; cardId: string }) {
+export function CoreCardActionPanel({ pcId, cardId, inline = false }: { pcId: string; cardId: string; inline?: boolean }) {
   const pc = useStore((s) => s.pcs.find((entry) => entry.id === pcId)), [open, setOpen] = useState(false)
   const card = pc?.domainCards.find((entry) => entry.id === cardId)
   const key = card && (Object.keys(CARD_ACTIONS) as CoreCardKey[]).find((candidate) => isCoreCard(card.card, candidate))
   if (!pc || !card || card.permanentVault || !key) return null
   const state = sanitizeCoreCardState(pc.coreCards, pcId)
   if (!card.inLoadout && ![...state.ongoing, ...state.summons].some((entry) => entry.cardId === cardId)) return null
-  return <div className="stack tight"><button className="small" type="button" onClick={() => setOpen(true)}>{t('Usa carta…')}</button>{open && <CoreCardDialog key={`${pcId}:${cardId}`} pcId={pcId} cardId={cardId} cardKey={key} onClose={() => setOpen(false)} />}</div>
+  return <div className="stack tight"><button className="small" type="button" aria-expanded={open} onClick={() => setOpen(true)}>{t('Usa carta…')}</button>{open && <CoreCardDialog key={`${pcId}:${cardId}`} pcId={pcId} cardId={cardId} cardKey={key} inline={inline} onClose={() => setOpen(false)} />}</div>
 }

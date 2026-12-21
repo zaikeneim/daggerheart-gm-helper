@@ -4,6 +4,7 @@
  * PNG «nemico» della campagna. L'app non contiene domande dei manuali: vengono dal PDF dell'utente o dal GM.
  */
 import type { CampaignNpc, VillainAnswer } from '../types.ts'
+import { t } from '../i18n/i18n.ts'
 
 /** Domande pescate se il GM non sceglie altrimenti (il modello suggerisce «circa quindici») */
 export const DEFAULT_DRAW = 15
@@ -131,7 +132,7 @@ export function villainNpc(base: CampaignNpc, s: VillainSession): CampaignNpc {
     role: 'villain',
     homebrew: s.answers.some((a) => a.homebrew),
     villainAnswers: s.answers,
-    notes: [base.notes, `Creato alla sessione zero con ${s.answers.length} risposte (${s.source}).`].filter(Boolean).join('\n'),
+    notes: [base.notes, t('Creato alla sessione zero con {v} risposte ({source}).', { v: s.answers.length, source: s.source })].filter(Boolean).join('\n'),
   }
 }
 

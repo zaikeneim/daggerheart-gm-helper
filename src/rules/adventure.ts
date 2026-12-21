@@ -2,6 +2,7 @@ import type { Adventure, AdventureEntry, AdventureLibraryEntry, AdventureRule, A
 import { nameKey } from './compendiumMatch.ts'
 import { newLocation } from './locations.ts'
 import { newNpc } from './npcs.ts'
+import { t, tn } from '../i18n/i18n.ts'
 
 /** Avventure della campagna; i dati salvati prima di questa funzione non hanno il campo */
 export function campaignAdventures(campaign: Campaign): CampaignAdventure[] {
@@ -50,11 +51,11 @@ export function toolFromRule(rule: AdventureRule, adventureTitle: string): { tra
         min: s.min,
         max: s.max,
         sessionReset: 'none',
-        note: `Dall’avventura «${adventureTitle}»`,
+        note: t('Dall’avventura «{adventureTitle}»', { adventureTitle }),
       },
     }
   }
-  return { factionNote: `Posizioni: ${s.states.join(' / ')}` }
+  return { factionNote: t('Posizioni: {v}', { v: s.states.join(' / ') }) }
 }
 
 export function newCampaignAdventure(adventure: Adventure, opts: { active: boolean; adversaryIds: string[]; environmentIds: string[] }): CampaignAdventure {
@@ -102,7 +103,7 @@ export function encounterPlansFor(
       adjustments: [],
       entries: entries.map((e) => ({ templateId: e.adversaryId, count: e.count })),
       environmentId: scene.encounter!.environmentId,
-      notes: `Dall’avventura «${adventure.title}», ${partTitle}: ${scene.title}.`,
+      notes: t('Dall’avventura «{title}», {partTitle}: {title2}.', { title: adventure.title, partTitle, title2: scene.title }),
     }
   })
 }
@@ -161,7 +162,7 @@ export interface AttachPlan {
 
 /** «3 PNG e 4 luoghi» */
 export function castPlacesLabel(npcs: number, places: number): string {
-  return [npcs && `${npcs} PNG`, places && `${places} ${places === 1 ? 'luogo' : 'luoghi'}`].filter(Boolean).join(' e ')
+  return [npcs && t('{npcs} PNG', { npcs }), places && tn(places, '{n} luogo', '{n} luoghi')].filter(Boolean).join(t(' e '))
 }
 
 /** PNG dell'avventura come PNG importante della campagna */
@@ -169,13 +170,13 @@ export function npcFromAdventure(entry: AdventureEntry, id: string, adventureTit
   return {
     ...newNpc(id, entry.name),
     description: [entry.tag, entry.text].filter(Boolean).join(' — '),
-    notes: `Dall’avventura «${adventureTitle}»`,
+    notes: t('Dall’avventura «{adventureTitle}»', { adventureTitle }),
   }
 }
 
 /** Luogo dell'avventura come Luogo della campagna (in Markdown, modificabile) */
 export function locationFromAdventure(entry: AdventureEntry, id: string, adventureTitle: string, now?: number): CampaignLocation {
-  const md = [`# ${entry.name}`, entry.tag && `> ${entry.tag}`, `- Avventura: ${adventureTitle}`, entry.text].filter(Boolean).join('\n\n')
+  const md = [`# ${entry.name}`, entry.tag && `> ${entry.tag}`, t('- Avventura: {adventureTitle}', { adventureTitle }), entry.text].filter(Boolean).join('\n\n')
   return newLocation(id, md, undefined, now)
 }
 

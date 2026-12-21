@@ -18,6 +18,7 @@ import { historyCommandProblem, historyCommandStamp } from '../../store/historyC
 import { notify } from '../ui/dialogStore.ts'
 import { EntryStarsWishes, OpenWishesPanel } from './StarsWishes.tsx'
 import { sessionFeedback } from '../../rules/starsWishes.ts'
+import { t } from '../../i18n/i18n.ts'
 
 export function CampaignHistoryPanel() {
   const history = useStore((s) => s.campaign.history ?? [])
@@ -54,7 +55,7 @@ export function CampaignHistoryPanel() {
   const handleNewEntry = () => {
     setModalInitial({
       session: currentSession,
-      title: `Sessione ${currentSession}`,
+      title: t('Sessione {currentSession}', { currentSession }),
       playerRecap: '',
       gmNotes: '',
     })
@@ -74,7 +75,7 @@ export function CampaignHistoryPanel() {
   const handleDelete = async (entry: CampaignHistoryEntry) => {
     const campaignId = useStore.getState().activeCampaignId
     const expected = historyCommandStamp()
-    if ((await confirmDialog({ title: 'Eliminare questa voce dello storico?', confirmLabel: 'Elimina', danger: true }))) {
+    if ((await confirmDialog({ title: t('Eliminare questa voce dello storico?'), confirmLabel: t('Elimina'), danger: true }))) {
       const changed = historyCommandProblem(expected)
       if (changed) return void notify(changed, { kind: 'warning' })
       if (useStore.getState().activeCampaignId !== campaignId) return
@@ -96,9 +97,9 @@ export function CampaignHistoryPanel() {
     <div className="stack">
       <div className="row between">
         <div className="stack tight">
-          <h2>Storico della campagna</h2>
+          <h2>{t('Storico della campagna')}</h2>
           <small className="muted">
-            Archivio cronologico delle sessioni ed eventi importanti. Lo storico è interamente privato al GM finché non selezioni un recap da proiettare sul secondo schermo.
+            {t('Archivio cronologico delle sessioni ed eventi importanti. Lo storico è interamente privato al GM finché non selezioni un recap da proiettare sul secondo schermo.')}
           </small>
         </div>
         <div className="row tight">
@@ -106,16 +107,16 @@ export function CampaignHistoryPanel() {
             <button
               className="ghost"
               onClick={() => setJournalOpen(true)}
-              title="Esporta o stampa il diario completo della campagna"
+              title={t('Esporta o stampa il diario completo della campagna')}
             >
-              <Icon name="book" /> Diario della campagna…
+              <Icon name="book" />{' '}{t('Diario della campagna…')}
             </button>
           )}
-          <button className="ghost" onClick={() => setImportOpen(true)} title="Importa il diario delle sessioni da Word, PDF o testo">
-            <Icon name="text" /> Importa diario…
+          <button className="ghost" onClick={() => setImportOpen(true)} title={t('Importa il diario delle sessioni da Word, PDF o testo')}>
+            <Icon name="text" />{' '}{t('Importa diario…')}
           </button>
           <button className="primary" onClick={handleNewEntry}>
-            + Nuova voce nello storico
+            {t('+ Nuova voce nello storico')}
           </button>
         </div>
       </div>
@@ -123,10 +124,10 @@ export function CampaignHistoryPanel() {
       <OpenWishesPanel />
 
       {history.length > 0 && <div className="row">
-        <label>Cerca nello storico <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Sessione, titolo, recap, note o tag" /></label>
+        <label>{t('Cerca nello storico')}{' '}<input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('Sessione, titolo, recap, note o tag')} /></label>
         {tags.length > 0 && (
           <div className="row tight" role="group" aria-labelledby="history-tag-filter">
-            <small id="history-tag-filter">Filtra per tag</small>
+            <small id="history-tag-filter">{t('Filtra per tag')}</small>
             {tags.map((tag) => (
               <button
                 key={tag}
@@ -138,23 +139,23 @@ export function CampaignHistoryPanel() {
                 {tag}
               </button>
             ))}
-            {activeTags.length > 0 && <button type="button" className="small ghost" onClick={() => setSelectedTags([])}>Tutti i tag</button>}
+            {activeTags.length > 0 && <button type="button" className="small ghost" onClick={() => setSelectedTags([])}>{t('Tutti i tag')}</button>}
           </div>
         )}
-        <small className="muted">{filtered.length} di {history.length} voci · ricerca privata</small>
+        <small className="muted">{t('{filteredCount} di {historyCount} voci · ricerca privata', { filteredCount: filtered.length, historyCount: history.length })}</small>
       </div>}
-      {history.length > 0 && filtered.length === 0 && <p role="status">Nessuna voce corrisponde ai filtri.</p>}
+      {history.length > 0 && filtered.length === 0 && <p role="status">{t('Nessuna voce corrisponde ai filtri.')}</p>}
       {history.length === 0 ? (
         <Empty>
-          Nessuna sessione archiviata nello storico.
+          {t('Nessuna sessione archiviata nello storico.')}
           <br />
-          Usa lo storico per documentare le sessioni separando con chiarezza il recap condivisibile con i giocatori dai tuoi appunti e segreti privati.
+          {t('Usa lo storico per documentare le sessioni separando con chiarezza il recap condivisibile con i giocatori dai tuoi appunti e segreti privati.')}
           <div className="row tight" style={{ marginTop: '0.8rem', justifyContent: 'center' }}>
             <button className="primary" onClick={handleNewEntry}>
-              + Crea la prima voce
+              {t('+ Crea la prima voce')}
             </button>
             <button className="ghost" onClick={() => setImportOpen(true)}>
-              <Icon name="text" /> Importa diario…
+              <Icon name="text" />{' '}{t('Importa diario…')}
             </button>
           </div>
         </Empty>
@@ -172,51 +173,51 @@ export function CampaignHistoryPanel() {
                   <div className="stack tight" style={{ cursor: 'pointer' }} onClick={() => toggleExpand(entry.id)}>
                     <div className="row tight">
                       <span className="tag" style={{ fontWeight: 600 }}>
-                        Sessione {entry.session}
+                        {t('Sessione {session}', { session: entry.session })}
                       </span>
                       <h3 style={{ margin: 0, fontSize: '1.2rem' }}>{entry.title}</h3>
                       {(entry.tags ?? []).map((value) => <span key={value} className="tag">{value}</span>)}
                     </div>
                     <small className="muted">
-                      Aggiornato: {dateTimeLabel(entry.updatedAt)}
-                      {entry.updatedAt !== entry.createdAt && ` (creato ${dateTimeLabel(entry.createdAt)})`}
+                      {t('Aggiornato: {dateTimeLabel}', { dateTimeLabel: dateTimeLabel(entry.updatedAt) })}
+                      {entry.updatedAt !== entry.createdAt && t(' (creato {dateTimeLabel})', { dateTimeLabel: dateTimeLabel(entry.createdAt) })}
                     </small>
                   </div>
 
                   <div className="row tight" style={{ alignItems: 'center' }}>
                     {isOnPlayerScreen && (
                       <span className="tag" style={{ background: 'var(--hope-dim)', borderColor: 'var(--hope)', color: 'var(--hope)' }}>
-                        <Icon name="screen" /> Sullo schermo giocatori
+                        <Icon name="screen" />{' '}{t('Sullo schermo giocatori')}
                       </span>
                     )}
                     {entry.transcript && (
                       <span
                         className="tag"
                         style={{ cursor: 'pointer' }}
-                        title={`Trascrizione salvata: ${entry.transcript.sourceSessionName} (importata ${dateTimeLabel(entry.transcript.importedAt)})`}
+                        title={t('Trascrizione salvata: {sourceSessionName} (importata {dateTimeLabel})', { sourceSessionName: entry.transcript.sourceSessionName, dateTimeLabel: dateTimeLabel(entry.transcript.importedAt) })}
                         onClick={(e) => {
                           e.stopPropagation()
                           setReadingTranscriptEntryId(entry.id)
                         }}
                       >
-                        <Icon name="text" /> Trascrizione
+                        <Icon name="text" />{' '}{t('Trascrizione')}
                       </span>
                     )}
                     {hasGmNotes && (
-                      <span className="tag" title="Contiene appunti riservati al GM">
-                        <Icon name="lock" /> Note GM
+                      <span className="tag" title={t('Contiene appunti riservati al GM')}>
+                        <Icon name="lock" />{' '}{t('Note GM')}
                       </span>
                     )}
                     {sessionFeedback(entry) && (
-                      <span className="tag" title="Stelle e desideri raccolti a fine sessione"><Icon name="star" /> Stelle e desideri</span>
+                      <span className="tag" title={t('Stelle e desideri raccolti a fine sessione')}><Icon name="star" />{' '}{t('Stelle e desideri')}</span>
                     )}
                     {entry.snapshot && (
-                      <span className="tag" title="Contiene l'istantanea dello stato del tavolo a fine sessione">
-                        <Icon name="camera" /> Istantanea
+                      <span className="tag" title={t('Contiene l\'istantanea dello stato del tavolo a fine sessione')}>
+                        <Icon name="camera" />{' '}{t('Istantanea')}
                       </span>
                     )}
                     <button className="small ghost" onClick={() => toggleExpand(entry.id)}>
-                      {isExpanded ? '▲ Riduci' : '▼ Espandi'}
+                      {isExpanded ? t('▲ Riduci') : t('▼ Espandi')}
                     </button>
                   </div>
                 </div>
@@ -224,21 +225,21 @@ export function CampaignHistoryPanel() {
                 {isExpanded ? (
                   <div className="stack" style={{ gap: '0.8rem', marginTop: '0.4rem' }}>
                     <div className="stack tight">
-                      <b style={{ color: 'var(--hope)' }}>Recap per i giocatori</b>
+                      <b style={{ color: 'var(--hope)' }}>{t('Recap per i giocatori')}</b>
                       {hasRecap ? (
                         <div style={{ background: 'var(--panel-2)', padding: '0.7rem 0.9rem', borderRadius: 'var(--radius)', whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>
                           <HistoryMarkdown text={entry.playerRecap} />
                         </div>
                       ) : (
-                        <small className="muted">Nessun recap per i giocatori inserito per questa sessione.</small>
+                        <small className="muted">{t('Nessun recap per i giocatori inserito per questa sessione.')}</small>
                       )}
                     </div>
 
                     {hasGmNotes && (
                       <div className="stack tight" style={{ borderLeft: '3px solid #ff7b72', paddingLeft: '0.8rem' }}>
                         <div className="row tight">
-                          <b style={{ color: '#ff7b72' }}><Icon name="lock" /> Appunti privati del GM</b>
-                          <small className="muted">(mai visibili ai giocatori)</small>
+                          <b style={{ color: '#ff7b72' }}><Icon name="lock" />{' '}{t('Appunti privati del GM')}</b>
+                          <small className="muted">{t('(mai visibili ai giocatori)')}</small>
                         </div>
                         <div style={{ background: 'var(--bg-2)', padding: '0.7rem 0.9rem', borderRadius: 'var(--radius)', whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>
                           <HistoryMarkdown text={entry.gmNotes} />
@@ -267,7 +268,7 @@ export function CampaignHistoryPanel() {
                   </div>
                 ) : (
                   <div className="muted" style={{ fontSize: '0.95rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {hasRecap ? entry.playerRecap : '(Nessun recap per i giocatori)'}
+                    {hasRecap ? entry.playerRecap : t('(Nessun recap per i giocatori)')}
                   </div>
                 )}
 
@@ -278,7 +279,7 @@ export function CampaignHistoryPanel() {
                         className={isOnPlayerScreen ? 'ghost' : 'small'}
                         onClick={() => togglePlayerScreenRecap(entry)}
                       >
-                        {isOnPlayerScreen ? <><Icon name="close" /> Togli dallo schermo</> : <><Icon name="screen" /> Mostra ai giocatori</>}
+                        {isOnPlayerScreen ? <><Icon name="close" />{' '}{t('Togli dallo schermo')}</> : <><Icon name="screen" />{' '}{t('Mostra ai giocatori')}</>}
                       </button>
                     )}
                     {hasRecap && <EntryShareButtons entry={entry} />}
@@ -286,18 +287,18 @@ export function CampaignHistoryPanel() {
                       <button
                         className="small ghost"
                         onClick={() => setReadingTranscriptEntryId(entry.id)}
-                        title="Leggi la trascrizione integrale con parlanti e timestamp"
+                        title={t('Leggi la trascrizione integrale con parlanti e timestamp')}
                       >
-                        <Icon name="text" /> Leggi trascrizione
+                        <Icon name="text" />{' '}{t('Leggi trascrizione')}
                       </button>
                     )}
                   </div>
                   <div className="row tight">
                     <button className="small" onClick={() => handleEdit(entry)}>
-                      Modifica
+                      {t('Modifica')}
                     </button>
                     <button className="small ghost" style={{ color: 'var(--danger)' }} onClick={() => handleDelete(entry)}>
-                      Elimina
+                      {t('Elimina')}
                     </button>
                   </div>
                 </div>

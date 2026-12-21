@@ -63,7 +63,7 @@ test('controllo della lingua dei file: l’app chiede se proseguire quando la li
   // app in inglese, diario in italiano: la domanda arriva nella lingua dell'app
   await page.evaluate(() => localStorage.setItem('cuore-della-tavola:lingua', 'en'))
   await page.reload()
-  await page.getByRole('button', { name: 'Importa diario…' }).first().click()
+  await page.getByRole('button', { name: 'Import journal…' }).first().click()
   await diary(page, 'diario.md', '## Sessione 1 — Arrivo inventato\nGli eroi arrivano alla porta e le guardie chiedono chi sono e che cosa vogliono.')
   ask = page.getByRole('alertdialog', { name: 'The file is in Italian' })
   await expect(ask).toContainText('The app is in English: the journal text will stay as written. Continue with the import?')

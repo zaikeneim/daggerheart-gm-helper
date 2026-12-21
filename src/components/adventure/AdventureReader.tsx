@@ -18,6 +18,7 @@ import { MentionTextarea } from '../mentions/Mentions.tsx'
 import { EnvironmentAtTable } from './EnvironmentAtTable.tsx'
 import { TablePortraitsButton } from '../TablePortraitsButton.tsx'
 import { GroupedTabs } from '../ui/GroupedTabs.tsx'
+import { t } from '../../i18n/i18n.ts'
 
 type Tab = 'scenes' | 'readiness' | 'environments' | 'premise' | 'pregens' | 'cast' | 'locations' | 'factions' | 'rules' | 'epilogues' | 'rewards' | 'appendix'
 const AdventureReadiness = lazy(() => import('./AdventureReadiness.tsx').then((m) => ({ default: m.AdventureReadiness })))
@@ -37,9 +38,9 @@ function foldWords(text: string): string[] {
 
 /** Schede del lettore per compito: cosa serve al tavolo, il mondo dell'avventura, i materiali */
 const READER_GROUPS: { label: string; keys: Tab[] }[] = [
-  { label: 'Al tavolo', keys: ['scenes', 'environments', 'readiness'] },
-  { label: 'Mondo', keys: ['cast', 'locations', 'factions'] },
-  { label: 'Materiali', keys: ['premise', 'pregens', 'rules', 'epilogues', 'rewards', 'appendix'] },
+  { label: t('Al tavolo'), keys: ['scenes', 'environments', 'readiness'] },
+  { label: t('Mondo'), keys: ['cast', 'locations', 'factions'] },
+  { label: t('Materiali'), keys: ['premise', 'pregens', 'rules', 'epilogues', 'rewards', 'appendix'] },
 ]
 
 /**
@@ -53,7 +54,7 @@ function SceneState({ link, sceneId, title }: { link: CampaignAdventure; sceneId
   return (
     <>
       {current ? <Icon name="forward" /> : played ? <Icon name="check" /> : <span aria-hidden>·</span>} {title}
-      {(current || played) && <span className="sr-only">{current ? ' (in corso)' : ' (giocata)'}</span>}
+      {(current || played) && <span className="sr-only">{current ? t(' (in corso)') : t(' (giocata)')}</span>}
     </>
   )
 }
@@ -82,18 +83,18 @@ export function AdventureReader({ adventure, link, edit, onEdit }: { adventure: 
   const environmentById = new Map(environments.map((environment) => [environment.id, environment]))
 
   const tabs: { key: Tab; label: string; count?: number }[] = [
-    { key: 'scenes', label: 'Scene' },
-    { key: 'readiness', label: 'Prontezza' },
-    { key: 'environments', label: 'Ambienti', count: environments.length },
-    { key: 'premise', label: 'Premessa' },
-    { key: 'pregens', label: 'Pregenerati', count: adventure.pregens?.length ?? 0 },
-    { key: 'cast', label: 'PNG', count: adventure.cast.length },
-    { key: 'locations', label: 'Luoghi', count: adventure.locations.length },
-    { key: 'factions', label: 'Fazioni', count: adventure.factions?.length ?? 0 },
-    { key: 'rules', label: 'Regole', count: adventure.rules.length },
-    { key: 'epilogues', label: 'Epiloghi', count: adventure.epilogues.length },
-    { key: 'rewards', label: 'Ricompense', count: adventure.rewards.length },
-    { key: 'appendix', label: 'Appendice', count: adventure.appendix.length },
+    { key: 'scenes', label: t('Scene') },
+    { key: 'readiness', label: t('Prontezza') },
+    { key: 'environments', label: t('Ambienti'), count: environments.length },
+    { key: 'premise', label: t('Premessa') },
+    { key: 'pregens', label: t('Pregenerati'), count: adventure.pregens?.length ?? 0 },
+    { key: 'cast', label: t('PNG'), count: adventure.cast.length },
+    { key: 'locations', label: t('Luoghi'), count: adventure.locations.length },
+    { key: 'factions', label: t('Fazioni'), count: adventure.factions?.length ?? 0 },
+    { key: 'rules', label: t('Regole'), count: adventure.rules.length },
+    { key: 'epilogues', label: t('Epiloghi'), count: adventure.epilogues.length },
+    { key: 'rewards', label: t('Ricompense'), count: adventure.rewards.length },
+    { key: 'appendix', label: t('Appendice'), count: adventure.appendix.length },
   ]
 
   const entries = (key: EntryListKey, list: AdventureEntry[]) => (edit ? <EntryEditor adventure={adventure} list={key} entries={list} apply={edit} /> : <EntryList entries={list} />)
@@ -106,29 +107,29 @@ export function AdventureReader({ adventure, link, edit, onEdit }: { adventure: 
           groups={READER_GROUPS.map((g) => ({
             label: g.label,
             tabs: tabs
-              .filter((t) => g.keys.includes(t.key) && (t.count === undefined || t.count > 0))
-              .map((t) => ({ key: t.key, label: `${t.label}${t.count !== undefined ? ` (${t.count})` : ''}` })),
+              .filter((item) => g.keys.includes(item.key) && (item.count === undefined || item.count > 0))
+              .map((item) => ({ key: item.key, label: `${item.label}${item.count !== undefined ? ` (${item.count})` : ''}` })),
           }))}
           active={tab}
           onSelect={setTab}
-          label="Sezioni dell’avventura"
+          label={t('Sezioni dell’avventura')}
         />
         <TablePortraitsButton />
       </div>
 
       {tab === 'scenes' && (
         <div className="split">
-          <nav className="panel stack tight adventure-index" aria-label="Scene dell’avventura">
+          <nav className="panel stack tight adventure-index" aria-label={t('Scene dell’avventura')}>
             {sceneCount >= SCENE_SEARCH_FROM && (
-              <input type="search" value={sceneQuery} onChange={(e) => setSceneQuery(e.target.value)} placeholder="Cerca nelle scene…" aria-label="Cerca nelle scene" />
+              <input type="search" value={sceneQuery} onChange={(e) => setSceneQuery(e.target.value)} placeholder={t('Cerca nelle scene…')} aria-label={t('Cerca nelle scene')} />
             )}
-            {sceneQuery.trim() && visible.size === 0 && <small className="muted">Nessuna scena con queste parole.</small>}
+            {sceneQuery.trim() && visible.size === 0 && <small className="muted">{t('Nessuna scena con queste parole.')}</small>}
             {adventure.parts
               .filter((p) => edit || p.scenes.some((s) => visible.has(s.id)))
               .map((p) =>
                 edit ? (
                   <div key={p.id} className="stack tight">
-                    <CommitInput label="Titolo della parte" value={p.title} onCommit={(t) => edit(renamePart(adventure, p.id, t))} />
+                    <CommitInput label={t('Titolo della parte')} value={p.title} onCommit={(item) => edit(renamePart(adventure, p.id, item))} />
                 {p.scenes.map((s) => {
                   const environment = environmentById.get(s.encounter?.environmentId ?? s.environmentId ?? '')
                   return (
@@ -139,7 +140,7 @@ export function AdventureReader({ adventure, link, edit, onEdit }: { adventure: 
                       {environment && (
                         <button
                           className={`small ghost adventure-environment-link ${s.id === selectedId && showEnvironment ? 'active' : ''}`}
-                          aria-label={`Apri ambiente ${environment.name} nella scena ${s.title}`}
+                          aria-label={t('Apri ambiente {name} nella scena {title}', { name: environment.name, title: s.title })}
                           aria-pressed={s.id === selectedId && showEnvironment}
                           onClick={() => { setSelectedId(s.id); revealEnvironment() }}
                         >
@@ -167,7 +168,7 @@ export function AdventureReader({ adventure, link, edit, onEdit }: { adventure: 
                       {environment && (
                         <button
                           className={`small ghost adventure-environment-link ${s.id === selectedId && showEnvironment ? 'active' : ''}`}
-                          aria-label={`Apri ambiente ${environment.name} nella scena ${s.title}`}
+                          aria-label={t('Apri ambiente {name} nella scena {title}', { name: environment.name, title: s.title })}
                           aria-pressed={s.id === selectedId && showEnvironment}
                           onClick={() => { setSelectedId(s.id); revealEnvironment() }}
                         >
@@ -181,7 +182,7 @@ export function AdventureReader({ adventure, link, edit, onEdit }: { adventure: 
                   </details>
                 ),
               )}
-            {adventure.parts.length === 0 && <small className="muted">Nessuna scena riconosciuta: il testo è in Premessa e Appendice.</small>}
+            {adventure.parts.length === 0 && <small className="muted">{t('Nessuna scena riconosciuta: il testo è in Premessa e Appendice.')}</small>}
           </nav>
           {selected ? (() => {
             const environment = environmentById.get(selected.scene.encounter?.environmentId ?? selected.scene.environmentId ?? '')
@@ -189,7 +190,7 @@ export function AdventureReader({ adventure, link, edit, onEdit }: { adventure: 
               <div className="stack">
                 {environment && (
                   <div className="row tight">
-                    <button className="small" aria-expanded={showEnvironment} onClick={() => setShowEnvironment((open) => !open)}>{showEnvironment ? 'Nascondi ambiente' : 'Mostra ambiente'} · {environment.name}</button>
+                    <button className="small" aria-expanded={showEnvironment} onClick={() => setShowEnvironment((open) => !open)}>{showEnvironment ? t('Nascondi ambiente') : t('Mostra ambiente')} · {environment.name}</button>
                   </div>
                 )}
                 <div className={`scene-with-environment ${environment && showEnvironment ? 'has-environment' : ''}`}>
@@ -200,37 +201,37 @@ export function AdventureReader({ adventure, link, edit, onEdit }: { adventure: 
                       <SceneView key={selected.scene.id} adventure={adventure} link={link} scene={selected.scene} partTitle={selected.partTitle} onSelect={setSelectedId} onOpenEnvironment={revealEnvironment} onEditEnvironment={onEdit} />
                     )}
                   </div>
-                  {environment && showEnvironment && <aside ref={environmentRef} tabIndex={-1} className="scene-environment" aria-label={`Ambiente affiancato: ${environment.name}`}><EnvironmentAtTable environment={environment} /></aside>}
+                  {environment && showEnvironment && <aside ref={environmentRef} tabIndex={-1} className="scene-environment" aria-label={t('Ambiente affiancato: {name}', { name: environment.name })}><EnvironmentAtTable environment={environment} /></aside>}
                 </div>
               </div>
             )
-          })() : <Empty>Scegli una scena.</Empty>}
+          })() : <Empty>{t('Scegli una scena.')}</Empty>}
         </div>
       )}
 
       {tab === 'environments' && <AdventureEnvironmentList title={adventure.title} environments={environments} />}
-      {tab === 'readiness' && <Suspense fallback={<p role="status">Caricamento dei controlli…</p>}><AdventureReadiness adventure={adventure} link={link} onScene={(id) => { setSelectedId(id); setTab('scenes') }} /></Suspense>}
+      {tab === 'readiness' && <Suspense fallback={<p role="status">{t('Caricamento dei controlli…')}</p>}><AdventureReadiness adventure={adventure} link={link} onScene={(id) => { setSelectedId(id); setTab('scenes') }} /></Suspense>}
 
       {tab === 'premise' && (
         <section className="panel stack reading">
           {adventure.subtitle && <small className="muted">{adventure.subtitle}</small>}
           <div className="row tight">
-            {adventure.meta.partySize && <span className="tag">{adventure.meta.partySize} PG</span>}
-            {adventure.meta.level && <span className="tag">livello {adventure.meta.level}</span>}
-            {adventure.meta.tier && <span className="tag">Tier {adventure.meta.tier}</span>}
-            {adventure.meta.sessions && <span className="tag">{adventure.meta.sessions} sessioni</span>}
+            {adventure.meta.partySize && <span className="tag">{t('{partySize} PG', { partySize: adventure.meta.partySize })}</span>}
+            {adventure.meta.level && <span className="tag">{t('livello {level}', { level: adventure.meta.level })}</span>}
+            {adventure.meta.tier && <span className="tag">{t('Tier {tier}', { tier: adventure.meta.tier })}</span>}
+            {adventure.meta.sessions && <span className="tag">{t('{sessions} sessioni', { sessions: adventure.meta.sessions })}</span>}
             {adventure.meta.tone && <span className="tag">{adventure.meta.tone}</span>}
           </div>
           <AdventureText text={adventure.premise} />
           {adventure.gmTruth && (
             <div className="callout fear">
-              <b>Solo per il GM</b>
+              <b>{t('Solo per il GM')}</b>
               <AdventureText text={adventure.gmTruth} />
             </div>
           )}
           {(adventure.safety.contentNotes || adventure.safety.questions.length > 0) && (
             <>
-              <h4>Sicurezza e sessione zero</h4>
+              <h4>{t('Sicurezza e sessione zero')}</h4>
               <AdventureText text={adventure.safety.contentNotes} />
               {adventure.safety.questions.length > 0 && (
                 <ul>
@@ -277,22 +278,22 @@ export function AdventureReader({ adventure, link, edit, onEdit }: { adventure: 
 }
 
 function AdventureEnvironmentList({ title, environments }: { title: string; environments: EnvironmentTemplate[] }) {
-  const kindLabel = { Exploration: 'Esplorazione', Social: 'Contesto sociale', Traversal: 'Attraversamento', Event: 'Evento' } as const
+  const kindLabel = { Exploration: t('Esplorazione'), Social: t('Contesto sociale'), Traversal: t('Attraversamento'), Event: t('Evento') } as const
   return (
-    <section className="stack" aria-label={`Ambienti di ${title}`}>
-      <p className="muted">Ambienti raccolti da «{title}». Apri una scheda per consultare descrizione e caratteristiche durante la narrazione.</p>
+    <section className="stack" aria-label={t('Ambienti di {title}', { title })}>
+      <p className="muted">{t('Ambienti raccolti da «{title}». Apri una scheda per consultare descrizione e caratteristiche durante la narrazione.', { title })}</p>
       {environments.map((environment) => (
         <details key={environment.id} className="panel">
           <summary className="row tight" style={{ cursor: 'pointer' }}>
             <b>{environment.name}</b>
-            <span className="tag">Rango {environment.tier}</span>
+            <span className="tag">{t('Rango {tier}', { tier: environment.tier })}</span>
             <span className="tag">{kindLabel[environment.type]}</span>
-            {environment.difficulty !== null && <span className="tag">Difficoltà {environment.difficulty}</span>}
+            {environment.difficulty !== null && <span className="tag">{t('Difficoltà {difficulty}', { difficulty: environment.difficulty })}</span>}
           </summary>
           <div style={{ marginTop: '0.75rem' }}><EnvironmentAtTable environment={environment} embedded /></div>
         </details>
       ))}
-      {environments.length === 0 && <p className="muted">Questa avventura non ha ambienti associati.</p>}
+      {environments.length === 0 && <p className="muted">{t('Questa avventura non ha ambienti associati.')}</p>}
     </section>
   )
 }
@@ -303,7 +304,7 @@ function EntryList({ entries }: { entries: AdventureEntry[] }) {
   const shown = needle ? entries.filter((e) => `${e.name} ${e.tag} ${e.text}`.toLowerCase().includes(needle)) : entries
   return (
     <section className="stack">
-      {entries.length > 4 && <input placeholder="Cerca…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Cerca" style={{ maxWidth: 320 }} />}
+      {entries.length > 4 && <input placeholder={t('Cerca…')} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t('Cerca')} style={{ maxWidth: 320 }} />}
       {shown.map((e) => (
         <article key={e.id} className="panel stack tight reading">
           {(e.name || e.tag) && (
@@ -315,7 +316,7 @@ function EntryList({ entries }: { entries: AdventureEntry[] }) {
           <AdventureText text={e.text} />
         </article>
       ))}
-      {shown.length === 0 && <Empty>Nessun risultato.</Empty>}
+      {shown.length === 0 && <Empty>{t('Nessun risultato.')}</Empty>}
     </section>
   )
 }
@@ -352,38 +353,38 @@ function SceneView({
           <h3 style={{ margin: 0 }}>{scene.title}</h3>
         </div>
         <span className="row tight">
-          <button className="small ghost" onClick={() => setLegendOpen(true)} aria-haspopup="dialog" title="Significato dei simboli nelle sezioni della scena">
-            <Icon name="book" /> Legenda
+          <button className="small ghost" onClick={() => setLegendOpen(true)} aria-haspopup="dialog" title={t('Significato dei simboli nelle sezioni della scena')}>
+            <Icon name="book" />{' '}{t('Legenda')}
           </button>
-          <button className="small" disabled={!prev} onClick={() => prev && onSelect(prev.id)} aria-label="Scena precedente">
+          <button className="small" disabled={!prev} onClick={() => prev && onSelect(prev.id)} aria-label={t('Scena precedente')}>
             <Icon name="previous" />
           </button>
-          <button className="small" disabled={!next} onClick={() => next && onSelect(next.id)} aria-label="Scena successiva">
+          <button className="small" disabled={!next} onClick={() => next && onSelect(next.id)} aria-label={t('Scena successiva')}>
             <Icon name="forward" />
           </button>
         </span>
       </div>
       <div className="row tight">
         <button className={`small ${isCurrent ? 'active' : ''}`} disabled={isCurrent} onClick={() => updateCampaignAdventure(adventure.id, { currentSceneId: scene.id })}>
-          {isCurrent ? 'Scena corrente' : 'Imposta come scena corrente'}
+          {isCurrent ? t('Scena corrente') : t('Imposta come scena corrente')}
         </button>
         <button className="small" onClick={() => toggleAdventureScenePlayed(adventure.id, scene.id, scene.title)}>
-          {played ? <><Icon name="check" /> Giocata (annulla)</> : 'Segna come giocata'}
+          {played ? <><Icon name="check" />{' '}{t('Giocata (annulla)')}</> : t('Segna come giocata')}
         </button>
       </div>
 
       <ReadAloudList scene={scene} />
       <SceneTools scene={scene} bestiary={adventure.bestiary} onEnvironmentClick={onOpenEnvironment} />
-      {onEditEnvironment && <button className="small ghost" onClick={onEditEnvironment}>Modifica ambiente della scena…</button>}
+      {onEditEnvironment && <button className="small ghost" onClick={onEditEnvironment}>{t('Modifica ambiente della scena…')}</button>}
 
       <AdventureSceneNotes text={scene.gmText} />
 
-      <Field label="Appunti del GM per questa scena">
-        <MentionTextarea rows={3} value={link.sceneNotes[scene.id] ?? ''} onChange={(v) => setAdventureSceneNote(adventure.id, scene.id, v)} aria-label="Appunti del GM per questa scena" />
+      <Field label={t('Appunti del GM per questa scena')}>
+        <MentionTextarea rows={3} value={link.sceneNotes[scene.id] ?? ''} onChange={(v) => setAdventureSceneNote(adventure.id, scene.id, v)} aria-label={t('Appunti del GM per questa scena')} />
       </Field>
       {legendOpen && (
-        <Modal title="Legenda dei simboli della scena" onClose={() => setLegendOpen(false)} wide>
-          <p className="muted" style={{ margin: 0 }}>Icone e colori aiutano a riconoscere al volo le parti della scena. Le sezioni vuote vengono omesse.</p>
+        <Modal title={t('Legenda dei simboli della scena')} onClose={() => setLegendOpen(false)} wide>
+          <p className="muted" style={{ margin: 0 }}>{t('Icone e colori aiutano a riconoscere al volo le parti della scena. Le sezioni vuote vengono omesse.')}</p>
           <SceneLegend />
         </Modal>
       )}
@@ -467,39 +468,39 @@ function PregenList({ adventure }: { adventure: Adventure }) {
     <section className="stack">
       <div className="panel stack tight">
         <PregenModePicker mode={mode} onChange={setMode} />
-        {added.length > 0 && <small>Aggiunti al gruppo: {added.join('; ')}.</small>}
+        {added.length > 0 && <small>{t('Aggiunti al gruppo: {join}', { join: added.join('; ') })}.</small>}
       </div>
       {(adventure.pregens ?? []).map((p) => (
         <article key={p.id} className="panel stack tight reading">
           <div className="row between">
             <PregenSummary p={p} />
             <button className="small" disabled={inParty(p.name)} onClick={() => setAdded((a) => [...a, ...addPregensToParty([p], mode, adventure.title)])}>
-              {inParty(p.name) ? 'Già nel gruppo' : 'Aggiungi al gruppo'}
+              {inParty(p.name) ? t('Già nel gruppo') : t('Aggiungi al gruppo')}
             </button>
           </div>
           {p.intro && <AdventureText text={p.intro} />}
           {p.features.length > 0 && (
             <details>
-              <summary>Privilegi di classe ({p.features.length})</summary>
+              <summary>{t('Privilegi di classe ({featuresCount})', { featuresCount: p.features.length })}</summary>
               {p.features.map((f) => (
                 <p key={f.name}>
                   <b>{f.name}</b>
-                  {f.tag ? ` (${f.tag})` : ''}: {f.text}
+                  {f.tag ? t(' ({tag})', { tag: f.tag }) : ''}: {f.text}
                 </p>
               ))}
             </details>
           )}
           {p.cards.length > 0 && (
             <details>
-              <summary>Carte della dotazione ({p.cards.length})</summary>
+              <summary>{t('Carte della dotazione ({cardsCount})', { cardsCount: p.cards.length })}</summary>
               {p.cards.map((c) => (
                 <p key={`${c.kind}-${c.name}`}>
                   <b>
                     {c.name}
-                    {c.altName ? ` (${c.altName})` : ''}
+                    {c.altName ? t(' ({altName})', { altName: c.altName }) : ''}
                   </b>
-                  {c.level ? ` · livello ${c.level}` : ''}
-                  {c.recallCost !== null ? ` · recupero ${c.recallCost}` : ''}: {c.text}
+                  {c.level ? t(' · livello {level}', { level: c.level }) : ''}
+                  {c.recallCost !== null ? t(' · recupero {recallCost}', { recallCost: c.recallCost }) : ''}: {c.text}
                 </p>
               ))}
             </details>
@@ -516,12 +517,12 @@ function ToCampaign({ adventure, kind }: { adventure: Adventure; kind: 'npcs' | 
   const source = kind === 'npcs' ? adventure.cast : adventure.locations
   const have = new Set((inCampaign ?? []).map((x) => nameKey(x.name)))
   const missing = source.filter((e) => e.name && !have.has(nameKey(e.name)))
-  const label = kind === 'npcs' ? 'PNG importanti' : 'Luoghi'
+  const label = kind === 'npcs' ? t('PNG importanti') : t('Luoghi')
   if (source.length === 0) return null
   return (
     <div className="row tight">
       {missing.length === 0 ? (
-        <small className="muted">Tutti già in Campagna → {label}.</small>
+        <small className="muted">{t('Tutti già in Campagna → {label}', { label })}.</small>
       ) : (
         <>
           <button
@@ -532,7 +533,7 @@ function ToCampaign({ adventure, kind }: { adventure: Adventure; kind: 'npcs' | 
               else setCampaign({ locations: [...(campaign.locations ?? []), ...missing.map((e) => locationFromAdventure(e, uid('loc'), adventure.title))] })
             }}
           >
-            + {missing.length} in Campagna → {label}
+            + {t('{missingCount} in Campagna → {label}', { missingCount: missing.length, label })}
           </button>
           <small className="muted">{missing.map((e) => e.name).join(', ')}</small>
         </>

@@ -7,6 +7,7 @@ import { MentionTextarea } from '../mentions/Mentions.tsx'
 import { historyTags, recapSelection, selectedRecapIds } from '../../rules/campaignHistory.ts'
 import { loadAdventure } from '../../storage/adventureStore.ts'
 import { historyCommandProblem, historyCommandStamp } from '../../store/historyCommandGuard.ts'
+import { t } from '../../i18n/i18n.ts'
 
 export interface HistoryModalInitial {
   id?: string
@@ -67,10 +68,10 @@ export function CampaignHistoryModal({
     e.preventDefault()
     const changed = historyCommandProblem(commandStamp)
     if (changed) return setProblem(changed)
-    if (offerSnapshot && saveSnapshot && !initial.id && sceneTitles === null) return setProblem('Attendi la lettura dei titoli delle scene prima di salvare l’istantanea.')
-    if (useStore.getState().activeCampaignId !== campaignId) return setProblem('La campagna è cambiata. Chiudi e riapri la voce.')
-    if (initial.id && !useStore.getState().campaign.history.some((entry) => entry.id === initial.id)) return setProblem('Questa voce è stata rimossa. Chiudi e riapri lo storico.')
-    const cleanTitle = title.trim() || `Sessione ${session}`
+    if (offerSnapshot && saveSnapshot && !initial.id && sceneTitles === null) return setProblem(t('Attendi la lettura dei titoli delle scene prima di salvare l’istantanea.'))
+    if (useStore.getState().activeCampaignId !== campaignId) return setProblem(t('La campagna è cambiata. Chiudi e riapri la voce.'))
+    if (initial.id && !useStore.getState().campaign.history.some((entry) => entry.id === initial.id)) return setProblem(t('Questa voce è stata rimossa. Chiudi e riapri lo storico.'))
+    const cleanTitle = title.trim() || t('Sessione {session}', { session })
     let savedId = initial.id
     if (initial.id) {
       updateCampaignHistoryEntry(initial.id, {
@@ -106,29 +107,29 @@ export function CampaignHistoryModal({
   }
 
   return (
-    <Modal title={initial.id ? 'Modifica voce dello storico' : 'Archivia nello storico'} onClose={onClose} wide>
+    <Modal title={initial.id ? t('Modifica voce dello storico') : t('Archivia nello storico')} onClose={onClose} wide>
       <form onSubmit={handleSubmit} className="stack">
         {problem && <p role="alert">{problem}</p>}
         <div className="grid cols-2">
-          <NumberField label="Sessione" value={session} onChange={setSession} min={1} />
-          <Field label="Titolo">
+          <NumberField label={t('Sessione')} value={session} onChange={setSession} min={1} />
+          <Field label={t('Titolo')}>
             <input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder={`Sessione ${session}`}
+              placeholder={t('Sessione {session}', { session })}
             />
           </Field>
         </div>
 
-        <Field label="Tag privati (separati da virgole)">
-          <input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="Esplorazione, città, alleati" />
+        <Field label={t('Tag privati (separati da virgole)')}>
+          <input value={tags} onChange={(e) => setTags(e.target.value)} placeholder={t('Esplorazione, città, alleati')} />
         </Field>
-        <small className="muted">Recap e appunti supportano Markdown: titoli, elenchi, grassetto, corsivo, codice e collegamenti. L’HTML rimane testo.</small>
+        <small className="muted">{t('Recap e appunti supportano Markdown: titoli, elenchi, grassetto, corsivo, codice e collegamenti. L’HTML rimane testo.')}</small>
 
         <div className="stack tight">
           <div className="row between" style={{ alignItems: 'flex-end' }}>
             <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>
-              Recap per i giocatori (condivisibile sullo schermo secondario)
+              {t('Recap per i giocatori (condivisibile sullo schermo secondario)')}
             </span>
             {logDraft && (
               <button
@@ -138,31 +139,31 @@ export function CampaignHistoryModal({
                   setPlayerRecap((value) => (value.trim() ? `${value.trimEnd()}\n\n${logDraft}` : logDraft))
                 }
               >
-                + Aggiungi eventi dal diario
+                {t('+ Aggiungi eventi dal diario')}
               </button>
             )}
           </div>
           <small className="muted" style={{ marginBottom: '0.2rem' }}>
-            Il recap è visibile ai giocatori se lo mostri: rileggilo prima.
+            {t('Il recap è visibile ai giocatori se lo mostri: rileggilo prima.')}
           </small>
           <textarea
             rows={5}
             value={playerRecap}
             onChange={(e) => setPlayerRecap(e.target.value)}
-            placeholder="Eventi salienti, scoperte, decisioni e conseguenze visibili ai giocatori (privo di spoiler)…"
+            placeholder={t('Eventi salienti, scoperte, decisioni e conseguenze visibili ai giocatori (privo di spoiler)…')}
           />
         </div>
 
-        <Field label="Appunti privati del GM (segreti, agganci futuri, retroscena)">
+        <Field label={t('Appunti privati del GM (segreti, agganci futuri, retroscena)')}>
           <MentionTextarea
             rows={4}
             value={gmNotes}
             onChange={setGmNotes}
-            aria-label="Appunti privati del GM"
-            placeholder="Note di preparazione, mostri improvvisati, verità non ancora scoperte…"
+            aria-label={t('Appunti privati del GM')}
+            placeholder={t('Note di preparazione, mostri improvvisati, verità non ancora scoperte…')}
           />
           <small className="muted" style={{ marginTop: '0.2rem' }}>
-            <Icon name="lock" /> <b>Privato</b>: questi appunti restano sempre e solo per il GM e non saranno mai visibili sullo schermo giocatori.
+            <Icon name="lock" /> <b>{t('Privato')}</b>{t(': questi appunti restano sempre e solo per il GM e non saranno mai visibili sullo schermo giocatori.')}
           </small>
         </Field>
 
@@ -173,7 +174,7 @@ export function CampaignHistoryModal({
               checked={saveSnapshot}
               onChange={(e) => setSaveSnapshot(e.target.checked)}
             />
-            <span>Salva lo stato del tavolo (PG, Paura, conti alla rovescia, tracciati)</span>
+            <span>{t('Salva lo stato del tavolo (PG, Paura, conti alla rovescia, tracciati)')}</span>
           </label>
         )}
 
@@ -184,18 +185,18 @@ export function CampaignHistoryModal({
             onChange={(e) => setShowNow(e.target.checked)}
             disabled={playerRecap.trim().length === 0}
           />
-          <span>Mostra ora ai giocatori sullo schermo secondario</span>
+          <span>{t('Mostra ora ai giocatori sullo schermo secondario')}</span>
         </label>
         {playerRecap.trim().length === 0 && (
-          <small className="muted">Inserisci un recap per i giocatori per poterlo proiettare sullo schermo secondario.</small>
+          <small className="muted">{t('Inserisci un recap per i giocatori per poterlo proiettare sullo schermo secondario.')}</small>
         )}
 
         <div className="row between" style={{ marginTop: '0.5rem' }}>
           <button type="button" className="ghost" onClick={onClose}>
-            Annulla
+            {t('Annulla')}
           </button>
           <button type="submit" className="primary" disabled={!!offerSnapshot && saveSnapshot && !initial.id && sceneTitles === null}>
-            {initial.id ? 'Salva modifiche' : 'Archivia nello storico'}
+            {initial.id ? t('Salva modifiche') : t('Archivia nello storico')}
           </button>
         </div>
       </form>

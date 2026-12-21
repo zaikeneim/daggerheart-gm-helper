@@ -1,3 +1,5 @@
+import { t } from '../i18n/i18n.ts'
+import { npcAbbr } from '../i18n/labels.ts'
 /**
  * @-menzioni nelle note del GM: `@[Nome con spazi]` (inserito dai suggerimenti) o `@Nome` per i nomi
  * di una parola. Trovano PG, PNG della campagna, luoghi della mappa, avversari e scontri preparati.
@@ -11,7 +13,7 @@ export interface MentionTarget {
   name: string
 }
 
-export const MENTION_KIND_LABEL: Record<MentionKind, string> = { pc: 'PG', npc: 'PNG', place: 'Luogo', adversary: 'Avversario', encounter: 'Scontro' }
+export const MENTION_KIND_LABEL: Record<MentionKind, string> = { pc: t('PG'), npc: npcAbbr(), place: t('Luogo'), adversary: t('Avversario'), encounter: t('Scontro') }
 
 const fold = (s: string) =>
   s

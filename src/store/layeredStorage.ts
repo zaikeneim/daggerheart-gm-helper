@@ -109,6 +109,24 @@ export function readPersistedRaw(name: string, storage: Storage = localStorage):
   }
 }
 
+/**
+ * Solo i campi richiesti dello stato salvato, senza leggere né riserializzare il resto (compendio,
+ * biblioteca…). Per le guardie che confrontano pochi campi a ogni gesto. Prima della prima scrittura
+ * a strati (vecchia chiave unica) ricade sulla lettura completa. `null` se non esiste alcuno stato
+ * salvato; lancia se un campo richiesto è illeggibile.
+ */
+export function readPersistedFields(name: string, fields: readonly string[], storage: Storage = localStorage): Record<string, unknown> | null {
+  const meta = readMeta(storage, name)
+  if (!meta) return readLayered<Record<string, unknown>>(storage, name)?.state ?? null
+  const state: Record<string, unknown> = {}
+  for (const field of fields) {
+    if (!meta.fields.includes(field)) continue
+    const raw = storage.getItem(fieldKey(name, field))
+    if (raw !== null) state[field] = JSON.parse(raw)
+  }
+  return state
+}
+
 /** Caratteri occupati dallo stato salvato, strati compresi (il limite tipico è di circa 5 milioni) */
 export function persistedLength(name: string, storage: Storage = localStorage): number {
   try {

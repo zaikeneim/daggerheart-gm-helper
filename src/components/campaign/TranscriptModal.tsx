@@ -7,6 +7,7 @@ import { dateTimeLabel, msToTime } from '../../utils.ts'
 import type { CampaignHistoryEntry } from '../../types.ts'
 import { confirmDialog } from '../ui/dialogStore.ts'
 import { Icon } from '../ui/Icon.tsx'
+import { t } from '../../i18n/i18n.ts'
 
 interface StoredTranscriptPayload {
   package: SavedTranscript
@@ -47,7 +48,7 @@ ${line}` : line })
 
     async function load() {
       if (!entry.transcript?.blobKey) {
-        setError('Nessuna chiave di archiviazione associata a questa trascrizione.')
+        setError(t('Nessuna chiave di archiviazione associata a questa trascrizione.'))
         setLoading(false)
         return
       }
@@ -57,7 +58,7 @@ ${line}` : line })
         if (cancelled) return
 
         if (!blob) {
-          setError('Il file della trascrizione non è stato trovato nell\'archivio locale IndexedDB di questo browser.')
+          setError(t('Il file della trascrizione non è stato trovato nell\'archivio locale IndexedDB di questo browser.'))
           setLoading(false)
           return
         }
@@ -67,7 +68,7 @@ ${line}` : line })
         setPayload(data)
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Errore nel caricamento della trascrizione.')
+          setError(err instanceof Error ? err.message : t('Errore nel caricamento della trascrizione.'))
         }
       } finally {
         if (!cancelled) setLoading(false)
@@ -120,7 +121,7 @@ ${line}` : line })
   }, [filteredTurns])
 
   const handleUnlink = async () => {
-    if (!(await confirmDialog({ title: 'Eliminare la trascrizione di questa sessione?', message: 'Il testo completo viene cancellato anche dall’archivio del browser.', confirmLabel: 'Elimina', danger: true }))) {
+    if (!(await confirmDialog({ title: t('Eliminare la trascrizione di questa sessione?'), message: t('Il testo completo viene cancellato anche dall’archivio del browser.'), confirmLabel: t('Elimina'), danger: true }))) {
       return
     }
 
@@ -134,7 +135,7 @@ ${line}` : line })
   }
 
   return (
-    <Modal title={`Trascrizione: ${entry.title}`} onClose={onClose} wide>
+    <Modal title={t('Trascrizione: {title}', { title: entry.title })} onClose={onClose} wide>
       <div className="stack" style={{ gap: '1rem', maxHeight: '78vh' }}>
         {/* Intestazione metadati */}
         {entry.transcript && (
@@ -142,20 +143,20 @@ ${line}` : line })
             <div className="stack tight">
               <div className="row tight">
                 <span className="tag" style={{ background: 'var(--hope-dim)', color: 'var(--hope)' }}>
-                  Trascrizione salvata
+                  {t('Trascrizione salvata')}
                 </span>
                 <b>{entry.transcript.sourceSessionName}</b>
               </div>
               <small className="muted">
-                Importata il {dateTimeLabel(entry.transcript.importedAt)}
-                {payload && ` · ${payload.package.turns.length} turni di parlato`}
-                {payload?.package.session.durationMs !== undefined && ` · Durata: ${msToTime(payload.package.session.durationMs)}`}
+                {t('Importata il {dateTimeLabel}', { dateTimeLabel: dateTimeLabel(entry.transcript.importedAt) })}
+                {payload && t(' · {turnsCount} turni di parlato', { turnsCount: payload.package.turns.length })}
+                {payload?.package.session.durationMs !== undefined && t(' · Durata: {msToTime}', { msToTime: msToTime(payload.package.session.durationMs) })}
               </small>
             </div>
 
             <div className="row tight">
               <button className="small ghost" style={{ color: 'var(--danger)' }} onClick={handleUnlink}>
-                Rimuovi trascrizione
+                {t('Rimuovi trascrizione')}
               </button>
             </div>
           </div>
@@ -168,15 +169,15 @@ ${line}` : line })
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cerca parole o parlanti nella trascrizione…"
+            placeholder={t('Cerca parole o parlanti nella trascrizione…')}
           />
           <select
             value={speakerFilter}
             onChange={(e) => setSpeakerFilter(e.target.value)}
             style={{ minWidth: '180px' }}
-            aria-label="Filtra per parlante"
+            aria-label={t('Filtra per parlante')}
           >
-            <option value="all">Tutti i parlanti</option>
+            <option value="all">{t('Tutti i parlanti')}</option>
             {payload?.package.speakers.map((s) => (
               <option key={s.id} value={s.id}>
                 {resolveSpeaker(s.id, s.name).label}
@@ -191,13 +192,13 @@ ${line}` : line })
                 setSpeakerFilter('all')
               }}
             >
-              Reimposta
+              {t('Reimposta')}
             </button>
           )}
         </div>
 
         {/* Contenuto trascrizione */}
-        {loading && <p className="muted">Caricamento trascrizione da IndexedDB…</p>}
+        {loading && <p className="muted">{t('Caricamento trascrizione da IndexedDB…')}</p>}
         {error && <div className="callout danger">{error}</div>}
 
         {!loading && !error && payload && (
@@ -212,7 +213,7 @@ ${line}` : line })
           >
             {groups.length === 0 ? (
               <p className="muted" style={{ textAlign: 'center', padding: '2rem 0' }}>
-                Nessun turno trovato per la ricerca "{search}".
+                {t('Nessun turno trovato per la ricerca "{search}', { search })}".
               </p>
             ) : (
               groups.map((grp, idx) => {
@@ -244,16 +245,16 @@ ${line}` : line })
                         {(['gmNotes', 'playerRecap'] as const).map((field) => {
                           const key = `${grp.startMs ?? idx}-${grp.speakerId}`
                           const done = noted.has(`${field}:${key}`)
-                          const line = `${grp.startMs !== undefined ? `[${msToTime(grp.startMs)}] ` : ''}${spk.label}: ${grp.turns.map((t) => t.text).join(' ')}`
+                          const line = `${grp.startMs !== undefined ? `[${msToTime(grp.startMs)}] ` : ''}${spk.label}: ${grp.turns.map((item) => item.text).join(' ')}`
                           return (
                             <button
                               key={field}
                               className="small ghost"
                               disabled={done}
                               onClick={() => addToNotes(field, line, key)}
-                              title={field === 'gmNotes' ? 'Aggiungi il passaggio agli appunti del GM della sessione' : 'Aggiungi il passaggio al riassunto per i giocatori'}
+                              title={field === 'gmNotes' ? t('Aggiungi il passaggio agli appunti del GM della sessione') : t('Aggiungi il passaggio al riassunto per i giocatori')}
                             >
-                              {done ? <Icon name="check" /> : <Icon name="forward" />} {field === 'gmNotes' ? 'Appunti GM' : 'Riassunto'}
+                              {done ? <Icon name="check" /> : <Icon name="forward" />} {field === 'gmNotes' ? t('Appunti GM') : t('Riassunto')}
                             </button>
                           )
                         })}
@@ -261,7 +262,7 @@ ${line}` : line })
                     </div>
 
                     <div style={{ lineHeight: 1.5, fontSize: '1rem', whiteSpace: 'pre-wrap' }}>
-                      {grp.turns.map((t) => t.text).join('\n')}
+                      {grp.turns.map((item) => item.text).join('\n')}
                     </div>
                   </article>
                 )
@@ -272,10 +273,10 @@ ${line}` : line })
 
         <div className="row between" style={{ borderTop: '1px solid var(--line)', paddingTop: '0.6rem' }}>
           <small className="muted">
-            <Icon name="lock" /> La trascrizione completa è visibile solo al GM e non raggiunge mai lo schermo giocatori.
+            <Icon name="lock" />{' '}{t('La trascrizione completa è visibile solo al GM e non raggiunge mai lo schermo giocatori.')}
           </small>
           <button className="primary" onClick={onClose}>
-            Chiudi
+            {t('Chiudi')}
           </button>
         </div>
       </div>

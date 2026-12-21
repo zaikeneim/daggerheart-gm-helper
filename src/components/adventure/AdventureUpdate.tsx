@@ -9,6 +9,7 @@ import { Modal } from '../common.tsx'
 import { notify } from '../ui/dialogStore.ts'
 import { AdventureFileSource } from './AdventureFileSource.tsx'
 import { useAdventureFile } from './useAdventureFile.ts'
+import { formatDate, t } from '../../i18n/i18n.ts'
 
 const union = (a: string[], b: string[]) => [...new Set([...a, ...b])]
 
@@ -37,7 +38,7 @@ export function AdventureUpdate({ adventure, link, onClose, onUpdated }: { adven
     setSaving(true)
     try {
       const update = applyAdventureUpdate(adventure, draft.adventure, link, merge.idMap)
-      const updatedIds = new Set([...merge.updated.adversaries, ...merge.updated.environments].map((t) => t.id))
+      const updatedIds = new Set([...merge.updated.adversaries, ...merge.updated.environments].map((item) => item.id))
       const next: Adventure = {
         ...update.adventure,
         bestiary: {
@@ -57,40 +58,39 @@ export function AdventureUpdate({ adventure, link, onClose, onUpdated }: { adven
       })
       store.upsertLibraryAdventure(libraryEntryOf(next))
       if (update.orphanNotes.length) {
-        const day = new Date().toLocaleDateString('it-IT')
-        const block = [`Appunti delle scene tolte da «${next.title}» (aggiornamento del ${day}):`, ...update.orphanNotes.map((n) => `— ${n.title}: ${n.note}`)].join('\n')
+        const day = formatDate(Date.now())
+        const block = [t('Appunti delle scene tolte da «{title}» (aggiornamento del {day}):', { title: next.title, day }), ...update.orphanNotes.map((n) => `— ${n.title}: ${n.note}`)].join('\n')
         const notes = useStore.getState().notes
         store.setNotes(notes.trim() ? `${notes.trimEnd()}\n\n${block}` : block)
       }
-      notify(`«${next.title}» aggiornata.${update.orphanNotes.length ? ' Gli appunti delle scene tolte sono nelle note di sessione.' : ''}`, { kind: 'success' })
+      notify(t('«{title}» aggiornata.{v}', { title: next.title, v: update.orphanNotes.length ? t(' Gli appunti delle scene tolte sono nelle note di sessione.') : '' }), { kind: 'success' })
       onUpdated(next)
     } catch (e) {
-      file.setError(`Aggiornamento non riuscito: ${e instanceof Error ? e.message : String(e)}`)
+      file.setError(t('Aggiornamento non riuscito: {e}', { e: e instanceof Error ? e.message : String(e) }))
     } finally {
       setSaving(false)
     }
   }
 
   return (
-    <Modal title={`Aggiorna «${adventure.title}» da file`} onClose={onClose} wide dirty={!!draft}>
+    <Modal title={t('Aggiorna «{title}» da file', { title: adventure.title })} onClose={onClose} wide dirty={!!draft}>
       <div className="stack">
         <AdventureFileSource file={file} hasDraft={!!draft}>
           <small className="muted">
-            Scegli la versione corretta del file. Le scene con lo stesso titolo (o nella stessa posizione) restano le stesse: scena corrente, scene giocate e appunti non si perdono. Le schede con lo stesso nome prendono i dati del
-            file nuovo.
+            {t('Scegli la versione corretta del file. Le scene con lo stesso titolo (o nella stessa posizione) restano le stesse: scena corrente, scene giocate e appunti non si perdono. Le schede con lo stesso nome prendono i dati del file nuovo.')}
           </small>
         </AdventureFileSource>
 
         {draft && scenes && merge && (
           <>
             <section className="stack tight">
-              <h4>Scene</h4>
+              <h4>{t('Scene')}</h4>
               <small>
-                {scenes.matches.size} abbinate{renamed.length ? ` (${renamed.length} con il titolo cambiato)` : ''} · {scenes.added.length} nuove · {scenes.removed.length} tolte
+                {t('{size} abbinate', { size: scenes.matches.size })}{renamed.length ? t(' ({renamedCount} con il titolo cambiato)', { renamedCount: renamed.length }) : ''} · {t('{addedCount} nuove · {removedCount} tolte', { addedCount: scenes.added.length, removedCount: scenes.removed.length })}
               </small>
               {renamed.length > 0 && (
                 <details>
-                  <summary>Titoli cambiati</summary>
+                  <summary>{t('Titoli cambiati')}</summary>
                   <ul>
                     {renamed.map((s) => (
                       <li key={s.id}>
@@ -104,7 +104,7 @@ export function AdventureUpdate({ adventure, link, onClose, onUpdated }: { adven
               )}
               {scenes.added.length > 0 && (
                 <details>
-                  <summary>Scene nuove</summary>
+                  <summary>{t('Scene nuove')}</summary>
                   <ul>
                     {scenes.added.map((s) => (
                       <li key={s.id}>
@@ -116,40 +116,40 @@ export function AdventureUpdate({ adventure, link, onClose, onUpdated }: { adven
               )}
               {scenes.removed.length > 0 && (
                 <details open>
-                  <summary>Scene che non ci sono più</summary>
+                  <summary>{t('Scene che non ci sono più')}</summary>
                   <ul>
                     {scenes.removed.map((s) => (
                       <li key={s.id}>
                         <small>
                           {s.title}
-                          {link.sceneNotes[s.id]?.trim() ? ' · i tuoi appunti andranno nelle note di sessione' : ''}
-                          {link.playedSceneIds.includes(s.id) ? ' · era giocata' : ''}
+                          {link.sceneNotes[s.id]?.trim() ? t(' · i tuoi appunti andranno nelle note di sessione') : ''}
+                          {link.playedSceneIds.includes(s.id) ? t(' · era giocata') : ''}
                         </small>
                       </li>
                     ))}
                   </ul>
                 </details>
               )}
-              {loseCurrent && <div className="callout warn">La scena corrente non c’è più: dopo l’aggiornamento scegline un’altra.</div>}
-              {withNotes.length > 0 && <small className="muted">Nessun appunto va perso: quelli delle scene tolte finiscono nelle note di sessione.</small>}
+              {loseCurrent && <div className="callout warn">{t('La scena corrente non c’è più: dopo l’aggiornamento scegline un’altra.')}</div>}
+              {withNotes.length > 0 && <small className="muted">{t('Nessun appunto va perso: quelli delle scene tolte finiscono nelle note di sessione.')}</small>}
             </section>
 
             {(merge.updated.adversaries.length + merge.updated.environments.length + merge.added.adversaries.length + merge.added.environments.length > 0) && (
               <section className="stack tight">
-                <h4>Bestiario</h4>
+                <h4>{t('Bestiario')}</h4>
                 {merge.updated.adversaries.length + merge.updated.environments.length > 0 && (
-                  <small>Aggiornate: {[...merge.updated.adversaries, ...merge.updated.environments].map((t) => t.name).join(', ')}</small>
+                  <small>{t('Aggiornate: {join}', { join: [...merge.updated.adversaries, ...merge.updated.environments].map((item) => item.name).join(', ') })}</small>
                 )}
                 {merge.added.adversaries.length + merge.added.environments.length > 0 && (
-                  <small>Nuove: {[...merge.added.adversaries, ...merge.added.environments].map((t) => t.name).join(', ')}</small>
+                  <small>{t('Nuove: {join}', { join: [...merge.added.adversaries, ...merge.added.environments].map((item) => item.name).join(', ') })}</small>
                 )}
               </section>
             )}
 
             <div className="row" style={{ justifyContent: 'flex-end' }}>
-              <button onClick={onClose}>Annulla</button>
+              <button onClick={onClose}>{t('Annulla')}</button>
               <button className="primary" disabled={saving || file.busy} onClick={() => void apply()}>
-                Aggiorna l’avventura
+                {t('Aggiorna l’avventura')}
               </button>
             </div>
           </>

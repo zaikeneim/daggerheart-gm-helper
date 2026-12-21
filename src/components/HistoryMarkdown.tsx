@@ -1,4 +1,5 @@
 import { createElement, type ReactNode } from 'react'
+import { t } from '../i18n/i18n.ts'
 
 /** Only explicit, non-executable destinations can become links in a recap. */
 function safeHref(destination: string): string | null {
@@ -151,7 +152,7 @@ function blocks(lines: string[], depth = 0): ReactNode[] {
         rows.push(cells)
         i++
       }
-      nodes.push(<div key={start} className="table-wrap" role="region" aria-label="Tabella del documento" tabIndex={0}>
+      nodes.push(<div key={start} className="table-wrap" role="region" aria-label={t('Tabella del documento')} tabIndex={0}>
         <table>
           <thead><tr>{table.headers.map((cell, column) => <th key={column} scope="col" style={{ textAlign: table.alignments[column] }}>{inline(cell)}</th>)}</tr></thead>
           <tbody>{rows.map((row, rowIndex) => <tr key={rowIndex}>{row.map((cell, column) => <td key={column} style={{ textAlign: table.alignments[column] }}>{inline(cell)}</td>)}</tr>)}</tbody>

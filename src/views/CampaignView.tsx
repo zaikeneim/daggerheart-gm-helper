@@ -23,22 +23,23 @@ import { CAMPAIGN_TAB_SLUG, type CampaignTab } from './campaignTab.ts'
 import { confirmDialog, notify } from '../components/ui/dialogStore.ts'
 import { GroupedTabs, type TabGroup } from '../components/ui/GroupedTabs.tsx'
 import { FRAME_PRESETS, presetFor } from '../rules/campaign.ts'
+import { t, tn } from '../i18n/i18n.ts'
 
 type Tab = CampaignTab
 
 /** Schede per compito: cosa si gioca, il mondo, come si prepara */
 const TAB_GROUPS: TabGroup<Tab>[] = [
-  { label: 'Gioca', tabs: [{ key: 'adventure', label: 'Avventura' }, { key: 'history', label: 'Storico' }, { key: 'calendar', label: 'Calendario' }] },
+  { label: t('Gioca'), tabs: [{ key: 'adventure', label: t('Avventura') }, { key: 'history', label: t('Storico') }, { key: 'calendar', label: t('Calendario') }] },
   {
-    label: 'Mondo',
+    label: t('Mondo'),
     tabs: [
-      { key: 'frame', label: 'Modello di campagna' },
-      { key: 'locations', label: 'Luoghi' },
-      { key: 'map', label: 'Mappa' },
-      { key: 'npcs', label: 'PNG' },
+      { key: 'frame', label: t('Modello di campagna') },
+      { key: 'locations', label: t('Luoghi') },
+      { key: 'map', label: t('Mappa') },
+      { key: 'npcs', label: t('PNG') },
     ],
   },
-  { label: 'Preparazione', tabs: [{ key: 'sessionZero', label: 'Sessione zero' }, { key: 'tools', label: 'Strumenti' }] },
+  { label: t('Preparazione'), tabs: [{ key: 'sessionZero', label: t('Sessione zero') }, { key: 'tools', label: t('Strumenti') }] },
 ]
 
 export function CampaignView() {
@@ -66,21 +67,21 @@ export function CampaignView() {
             style={{ fontFamily: 'var(--font-title)', fontSize: '1.3rem', maxWidth: 520 }}
             value={campaign.name}
             onChange={(e) => setCampaign({ name: e.target.value })}
-            aria-label="Nome della campagna"
+            aria-label={t('Nome della campagna')}
           />
           <span className="row tight">
             {frame && <Complexity value={frame.complexity} />}
-            <button onClick={() => setCampaignImportOpen(true)} title="Una campagna intera da Markdown, Word o PDF: modello, luoghi, avventure, PG, PNG, compendio">
-              <Icon name="import" /> Importa campagna…
+            <button onClick={() => setCampaignImportOpen(true)} title={t('Una campagna intera da Markdown, Word o PDF: modello, luoghi, avventure, PG, PNG, compendio')}>
+              <Icon name="import" />{' '}{t('Importa campagna…')}
             </button>
             <button
               onClick={async () => {
                 const { adventures, skipped } = await downloadCampaignMarkdown()
-                notify(`Campagna esportata in Markdown${adventures ? `, con ${adventures} ${adventures === 1 ? 'avventura' : 'avventure'}` : ''}.${skipped ? ` ${skipped} non esportabili (PDF ufficiali) restano solo in questo browser.` : ''} Si reimporta con «Importa campagna».`, { kind: 'success' })
+                notify(t('Campagna esportata in Markdown{adventures}.{skipped} Si reimporta con «Importa campagna».', { adventures: adventures ? tn(adventures, ', con {n} avventura', ', con {n} avventure') : '', skipped: skipped ? t(' {skipped} non esportabili (PDF ufficiali) restano solo in questo browser.', { skipped }) : '' }), { kind: 'success' })
               }}
-              title="Tutta la campagna in un documento .md, nel formato di «Importa campagna»: senza i testi dei manuali"
+              title={t('Tutta la campagna in un documento .md, nel formato di «Importa campagna»: senza i testi dei manuali')}
             >
-              <Icon name="download" /> Esporta campagna (.md)
+              <Icon name="download" />{' '}{t('Esporta campagna (.md)')}
             </button>
           </span>
         </div>
@@ -93,9 +94,9 @@ export function CampaignView() {
             <FrameTags frame={frame} />
           </>
         ) : (
-          <small className="muted">Nessun modello di campagna: sceglierne uno dà alla campagna presentazione, principi, domande per la sessione zero e meccaniche dedicate.</small>
+          <small className="muted">{t('Nessun modello di campagna: sceglierne uno dà alla campagna presentazione, principi, domande per la sessione zero e meccaniche dedicate.')}</small>
         )}
-        <GroupedTabs groups={TAB_GROUPS} active={tab} onSelect={setTab} label="Sezioni della campagna" />
+        <GroupedTabs groups={TAB_GROUPS} active={tab} onSelect={setTab} label={t('Sezioni della campagna')} />
       </section>
 
       {tab === 'frame' && (
@@ -105,9 +106,9 @@ export function CampaignView() {
               <div className="row between">
                 <h2>{frame.name}</h2>
                 <span className="row tight">
-                  <button onClick={() => setBrowsing(true)}>Cambia modello</button>
-                  <button className="ghost" onClick={async () => (await confirmDialog({ title: 'Togliere il modello dalla campagna?', message: 'Tracciati e note restano.', confirmLabel: 'Togli il modello' })) && adoptFrame(null, false)}>
-                    Nessun modello
+                  <button onClick={() => setBrowsing(true)}>{t('Cambia modello')}</button>
+                  <button className="ghost" onClick={async () => (await confirmDialog({ title: t('Togliere il modello dalla campagna?'), message: t('Tracciati e note restano.'), confirmLabel: t('Togli il modello') })) && adoptFrame(null, false)}>
+                    {t('Nessun modello')}
                   </button>
                 </span>
               </div>
@@ -117,25 +118,25 @@ export function CampaignView() {
           {showLibrary && (
             <div className="stack">
               <div className="row between">
-                <h2>Modelli di campagna</h2>
+                <h2>{t('Modelli di campagna')}</h2>
                 <span className="row tight">
                   {frame && (
                     <button className="ghost" onClick={() => setBrowsing(false)}>
-                      Torna al modello in uso
+                      {t('Torna al modello in uso')}
                     </button>
                   )}
-                  <button onClick={() => setImportOpen(true)}>Importa dal manuale</button>
+                  <button onClick={() => setImportOpen(true)}>{t('Importa dal manuale')}</button>
                   <button className="primary" onClick={() => setEditing(blankFrame())}>
-                    + Modello personalizzato
+                    {t('+ Modello personalizzato')}
                   </button>
                 </span>
               </div>
               {frames.length === 0 ? (
                 <Empty>
-                  Nessun modello di campagna. Importa il PDF del manuale (6 modelli con le loro mappe) oppure crea il tuo.
+                  {t('Nessun modello di campagna. Importa il PDF del manuale (6 modelli con le loro mappe) oppure crea il tuo.')}
                   <br />
                   <button className="primary" style={{ marginTop: '0.6rem' }} onClick={() => setImportOpen(true)}>
-                    Importa dal PDF del manuale
+                    {t('Importa dal PDF del manuale')}
                   </button>
                 </Empty>
               ) : (
@@ -143,7 +144,7 @@ export function CampaignView() {
               )}
             </div>
           )}
-          <Field label="Note di campagna (fili narrativi, segreti, idee per gli archi)">
+          <Field label={t('Note di campagna (fili narrativi, segreti, idee per gli archi)')}>
             <textarea rows={5} value={campaign.notes} onChange={(e) => setCampaign({ notes: e.target.value })} />
           </Field>
         </>
@@ -164,7 +165,7 @@ export function CampaignView() {
           <FrameReader frame={reading} />
           {reading.sessionZeroQuestions.length > 0 && (
             <details>
-              <summary>Domande della sessione zero ({reading.sessionZeroQuestions.length})</summary>
+              <summary>{t('Domande della sessione zero ({sessionZeroQuestionsCount})', { sessionZeroQuestionsCount: reading.sessionZeroQuestions.length })}</summary>
               <ul>
                 {reading.sessionZeroQuestions.map((q) => (
                   <li key={q}>{q}</li>
@@ -177,7 +178,7 @@ export function CampaignView() {
       {editing && <FrameEditor initial={editing} onClose={() => setEditing(null)} />}
       {campaignImportOpen && <CampaignImport onClose={() => setCampaignImportOpen(false)} />}
       {importOpen && (
-        <Modal title="Importa il compendio dal manuale" onClose={() => setImportOpen(false)}>
+        <Modal title={t('Importa il compendio dal manuale')} onClose={() => setImportOpen(false)}>
           <PdfImport />
         </Modal>
       )}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { RollRequest } from '../types.ts'
 import { afterRoll, requestDetails, requestTitle } from './rollRequest.ts'
+import { setAppLangForTests } from '../i18n/i18n.ts'
 
 const req = (patch: Partial<RollRequest> = {}): RollRequest => ({
   id: 'r',
@@ -18,6 +19,13 @@ const req = (patch: Partial<RollRequest> = {}): RollRequest => ({
 })
 
 describe('richiesta di tiro', () => {
+  it('titolo e dettagli inglesi mantengono privata la Difficoltà', () => {
+    setAppLangForTests('en')
+    try {
+      expect(requestTitle(req())).toBe('Agility Roll')
+      expect(requestDetails(req({ advantage: 'advantage', showDifficulty: false }))).toEqual(['with advantage', 'Hidden Difficulty'])
+    } finally { setAppLangForTests('it') }
+  })
   it('titolo e dettagli per i giocatori', () => {
     expect(requestTitle(req())).toBe('Tiro di Agilità')
     expect(requestTitle(req({ trait: null }))).toBe('Tiro d’azione')

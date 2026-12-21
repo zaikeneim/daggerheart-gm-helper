@@ -26,6 +26,13 @@ describe('strumenti di campagna', () => {
     expect(parseTableEntries(formatTableEntries(entries))).toEqual(entries)
   })
 
+  it('tabelle: effetti scritti con l’app in inglese', () => {
+    expect(parseTableEntries('1: A storm [+2 Fear]\n2: Good omen [+1 Hope to each PC]')).toEqual([
+      { from: 1, to: 1, text: 'A storm', fear: 2 },
+      { from: 2, to: 2, text: 'Good omen', hopeEach: 1 },
+    ])
+  })
+
   it('tiro sulla tabella', () => {
     const table = { id: 'x', name: 'X', die: 12, afterRest: false, note: '', entries: parseTableEntries('1-6: basso\n7-12: alto') }
     expect(rollOnTable(table, () => 0.99).entry?.text).toBe('alto')

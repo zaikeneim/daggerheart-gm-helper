@@ -3,14 +3,14 @@ import { hopeMax } from '../store/core.ts'
 import { FRAME_PRESETS, presetFor } from './campaign.ts'
 import { rollDie, type Rng } from './dice.ts'
 import { planIncomingDamage, resolveIncomingDamage, type IncomingDamagePlan, type IncomingDamageRequest } from './incomingDamage.ts'
-import { t } from '../i18n/i18n.ts'
+import { sameText, t } from '../i18n/i18n.ts'
 
 export interface WitheringRequest { confirmed: boolean; value?: number }
 export const witheringAvailable = (campaign: Campaign) => presetFor(campaign.frame?.id) === FRAME_PRESETS['the-witherwild']
 
 export function witheringTracker(campaign: Campaign): { tracker?: CampaignTracker; problem?: string } {
   if (!witheringAvailable(campaign)) return { problem: t('Adotta La Selva Avvizzente prima di risolverne la corruzione.') }
-  const matches = campaign.trackers.filter((t) => t.name === 'Gettoni Avvizzimento')
+  const matches = campaign.trackers.filter((t) => sameText(t.name, 'Gettoni Avvizzimento'))
   const tracker = matches[0]
   if (matches.length !== 1 || !tracker?.id || campaign.trackers.filter((t) => t.id === tracker.id).length !== 1 || !tracker.perPc || tracker.min !== 0 || tracker.max !== null || tracker.sessionReset !== 'clearToFear' || tracker.rule || !tracker.pcValues || typeof tracker.pcValues !== 'object' || Array.isArray(tracker.pcValues)) return { problem: t('Serve un solo tracciato «Gettoni Avvizzimento», per PG, senza massimo, minimo 0 e conversione in Paura tra le sessioni. Verifica gli strumenti della campagna.') }
   return { tracker }

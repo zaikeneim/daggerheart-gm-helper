@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n.ts'
 export interface JourneyTableEntry { min: number; max: number; text: string }
 export interface JourneyTables {
   habitat: JourneyTableEntry[]
@@ -84,19 +85,19 @@ function parseTable(spec: TableSpec, raw: string): JourneyTableEntry[] | undefin
 
 /** Italian HF mechanics imported through parseFrames; source tables stay local. */
 export function parseJourneyTables(text: string): { tables?: JourneyTables; problem?: string } {
-  if (typeof text !== 'string' || !text.trim()) return { problem: 'Importa il modello italiano del Cammino con le tabelle del manuale.' }
+  if (typeof text !== 'string' || !text.trim()) return { problem: t('Importa il modello italiano del Cammino con le tabelle del manuale.') }
   const source = text.normalize('NFC').replace(/\r\n?/g, '\n')
   const headings: { spec: TableSpec; index: number; end: number }[] = []
   for (const spec of SPECS) {
     const matches = [...source.matchAll(spec.heading)]
-    if (matches.length !== 1) return { problem: `Tabella ${spec.key}: intestazione assente o ambigua. Serve il formato italiano Hope & Fear importato.` }
+    if (matches.length !== 1) return { problem: t('Tabella {key}: intestazione assente o ambigua. Serve il formato italiano Hope & Fear importato.', { key: spec.key }) }
     headings.push({ spec, index: matches[0].index, end: matches[0].index + matches[0][0].length })
   }
   headings.sort((a, b) => a.index - b.index)
   const tables = {} as JourneyTables
   for (const [index, heading] of headings.entries()) {
     const entries = parseTable(heading.spec, source.slice(heading.end, headings[index + 1]?.index))
-    if (!entries) return { problem: `Tabella ${heading.spec.key}: voci incomplete, duplicate o intervalli non validi. Nessuna tabella utilizzabile.` }
+    if (!entries) return { problem: t('Tabella {key}: voci incomplete, duplicate o intervalli non validi. Nessuna tabella utilizzabile.', { key: heading.spec.key }) }
     tables[heading.spec.key] = entries
   }
   return { tables }

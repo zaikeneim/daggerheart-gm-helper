@@ -71,7 +71,7 @@ describe('baracca e quantum', () => {
   it('conversione verso i prezzi in oro', () => {
     expect(quantumToGold(30)).toBe('3 manciate')
     expect(quantumToGold(250)).toBe('2,5 sacchi')
-    expect(quantumToGold(1000)).toBe('1 forzieri')
+    expect(quantumToGold(1000)).toBe('1 forziere')
   })
 })
 

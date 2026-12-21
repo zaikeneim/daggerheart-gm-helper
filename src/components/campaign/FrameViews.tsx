@@ -5,11 +5,12 @@ import type { CampaignFrame, FrameSectionKey } from '../../types.ts'
 import { Field, Modal, NumberField } from '../common.tsx'
 import { RichText } from '../RichText.tsx'
 import { confirmDialog } from '../ui/dialogStore.ts'
+import { t } from '../../i18n/i18n.ts'
 
 export function Complexity({ value }: { value: number }) {
   return (
-    <span className="tag" title="Complessità: quanto è impegnativo da condurre (1–4)">
-      Complessità <span className="dots">{'●'.repeat(value)}{'○'.repeat(Math.max(0, 4 - value))}</span>
+    <span className="tag" title={t('Complessità: quanto è impegnativo da condurre (1–4)')}>
+      {t('Complessità')}{' '}<span className="dots">{'●'.repeat(value)}{'○'.repeat(Math.max(0, 4 - value))}</span>
     </span>
   )
 }
@@ -19,26 +20,26 @@ export function FrameTags({ frame }: { frame: CampaignFrame }) {
     <div className="stack tight">
       {frame.toneFeel.length > 0 && (
         <div className="row tight">
-          <small className="muted">Tono:</small>
-          {frame.toneFeel.map((t) => (
-            <span key={t} className="tag hope wrap">
-              {t}
+          <small className="muted">{t('Tono:')}</small>
+          {frame.toneFeel.map((item) => (
+            <span key={item} className="tag hope wrap">
+              {item}
             </span>
           ))}
         </div>
       )}
       {frame.themes.length > 0 && (
         <div className="row tight">
-          <small className="muted">Temi:</small>
-          {frame.themes.map((t) => (
-            <span key={t} className="tag fear wrap">
-              {t}
+          <small className="muted">{t('Temi:')}</small>
+          {frame.themes.map((item) => (
+            <span key={item} className="tag fear wrap">
+              {item}
             </span>
           ))}
         </div>
       )}
       {frame.touchstones.length > 0 && (
-        <small className="muted">Ispirazioni: {frame.touchstones.join(', ')}</small>
+        <small className="muted">{t('Ispirazioni: {join}', { join: frame.touchstones.join(', ') })}</small>
       )}
     </div>
   )
@@ -58,7 +59,7 @@ export function FrameReader({ frame }: { frame: CampaignFrame }) {
         ))}
       </div>
       <div className="panel reading">
-        {frame.sections[section] ? <RichText text={frame.sections[section]!} /> : <p className="muted">Sezione vuota.</p>}
+        {frame.sections[section] ? <RichText text={frame.sections[section]!} /> : <p className="muted">{t('Sezione vuota.')}</p>}
       </div>
     </div>
   )
@@ -77,21 +78,21 @@ export function FrameLibrary({ onRead, onEdit, onAdopted }: { onRead: (f: Campai
             <Complexity value={f.complexity} />
           </div>
           <small className="muted">{f.tagline}</small>
-          {f.designers && <small className="muted">di {f.designers}</small>}
+          {f.designers && <small className="muted">{t('di {designers}', { designers: f.designers })}</small>}
           <FrameTags frame={f} />
           <div className="row tight">
             <button className="small" onClick={() => onRead(f)}>
-              Leggi
+              {t('Leggi')}
             </button>
             {current?.id === f.id ? (
-              <span className="tag ok">in uso</span>
+              <span className="tag ok">{t('in uso')}</span>
             ) : (
               <button className="small primary" onClick={() => setAdopting(f)}>
-                Usa per la campagna
+                {t('Usa per la campagna')}
               </button>
             )}
             <button className="small ghost right" onClick={() => onEdit(f)}>
-              {f.source === 'custom' ? 'Modifica' : 'Copia e modifica'}
+              {f.source === 'custom' ? t('Modifica') : t('Copia e modifica')}
             </button>
           </div>
         </div>
@@ -106,11 +107,11 @@ function AdoptModal({ frame, onClose, onAdopted }: { frame: CampaignFrame; onClo
   const preset = presetFor(frame.id)
   const [withPreset, setWithPreset] = useState(true)
   return (
-    <Modal title={`Usa "${frame.name}"`} onClose={onClose}>
-      <p>Il modello diventa la cornice della campagna: presentazione, principi e domande della sessione zero compaiono nelle schede Campagna e Sessione.</p>
+    <Modal title={t('Usa "{name}"', { name: frame.name })} onClose={onClose}>
+      <p>{t('Il modello diventa la cornice della campagna: presentazione, principi e domande della sessione zero compaiono nelle schede Campagna e Sessione.')}</p>
       {preset && (
         <label>
-          <input type="checkbox" checked={withPreset} onChange={(e) => setWithPreset(e.target.checked)} /> Aggiungi gli strumenti del modello: {preset.description}
+          <input type="checkbox" checked={withPreset} onChange={(e) => setWithPreset(e.target.checked)} />{' '}{t('Aggiungi gli strumenti del modello: {description}', { description: preset.description })}
         </label>
       )}
       <div className="row">
@@ -122,9 +123,9 @@ function AdoptModal({ frame, onClose, onAdopted }: { frame: CampaignFrame; onClo
             onAdopted?.()
           }}
         >
-          Conferma
+          {t('Conferma')}
         </button>
-        <button onClick={onClose}>Annulla</button>
+        <button onClick={onClose}>{t('Annulla')}</button>
       </div>
     </Modal>
   )
@@ -156,52 +157,52 @@ export function FrameEditor({ initial, onClose }: { initial: CampaignFrame; onCl
   }
 
   return (
-    <Modal title={f.source === 'import' ? `Copia di ${initial.name}` : 'Modello di campagna personalizzato'} onClose={onClose} wide>
+    <Modal title={f.source === 'import' ? t('Copia di {name}', { name: initial.name }) : t('Modello di campagna personalizzato')} onClose={onClose} wide>
       <div className="fields">
-        <Field label="Nome">
+        <Field label={t('Nome')}>
           <input value={f.name} onChange={(e) => set({ name: e.target.value })} />
         </Field>
-        <NumberField label="Complessità (1–4)" value={f.complexity} min={1} max={4} onChange={(n) => set({ complexity: Math.min(4, Math.max(1, n)) })} />
+        <NumberField label={t('Complessità (1–4)')} value={f.complexity} min={1} max={4} onChange={(n) => set({ complexity: Math.min(4, Math.max(1, n)) })} />
       </div>
-      <Field label="Sottotitolo (l'idea in una frase)">
+      <Field label={t('Sottotitolo (l\'idea in una frase)')}>
         <input value={f.tagline} onChange={(e) => set({ tagline: e.target.value })} />
       </Field>
       <div className="fields">
-        <Field label="Tono (separati da virgola)">
+        <Field label={t('Tono (separati da virgola)')}>
           <input value={lists.toneFeel} onChange={(e) => setLists({ ...lists, toneFeel: e.target.value })} />
         </Field>
-        <Field label="Temi">
+        <Field label={t('Temi')}>
           <input value={lists.themes} onChange={(e) => setLists({ ...lists, themes: e.target.value })} />
         </Field>
-        <Field label="Ispirazioni (libri, film, giochi)">
+        <Field label={t('Ispirazioni (libri, film, giochi)')}>
           <input value={lists.touchstones} onChange={(e) => setLists({ ...lists, touchstones: e.target.value })} />
         </Field>
       </div>
-      <small className="muted">Nelle sezioni: riga vuota tra i paragrafi, "## " per un titolo, "### " per un sottotitolo, "• " per un elenco.</small>
+      <small className="muted">{t('Nelle sezioni: riga vuota tra i paragrafi, "## " per un titolo, "### " per un sottotitolo, "• " per un elenco.')}</small>
       {FRAME_SECTIONS.map((s) => (
         <Field key={s.key} label={s.label}>
           <textarea rows={s.key === 'pitch' ? 3 : 4} value={f.sections[s.key] ?? ''} onChange={(e) => set({ sections: { ...f.sections, [s.key]: e.target.value } })} />
         </Field>
       ))}
-      <Field label="Domande della sessione zero (una per riga)">
+      <Field label={t('Domande della sessione zero (una per riga)')}>
         <textarea rows={5} value={lists.questions} onChange={(e) => setLists({ ...lists, questions: e.target.value })} />
       </Field>
       <div className="row">
         <button className="primary" onClick={save} disabled={!f.name.trim()}>
-          Salva
+          {t('Salva')}
         </button>
-        <button onClick={onClose}>Annulla</button>
+        <button onClick={onClose}>{t('Annulla')}</button>
         {initial.source === 'custom' && (
           <button
             className="danger right"
             onClick={async () => {
-              if ((await confirmDialog({ title: `Eliminare «${f.name}»?`, confirmLabel: 'Elimina', danger: true }))) {
+              if ((await confirmDialog({ title: t('Eliminare «{name}»?', { name: f.name }), confirmLabel: t('Elimina'), danger: true }))) {
                 removeFrame(f.id)
                 onClose()
               }
             }}
           >
-            Elimina
+            {t('Elimina')}
           </button>
         )}
       </div>

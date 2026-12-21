@@ -22,8 +22,12 @@ import { ColossusCombatPanel } from '../components/ColossusCombatPanel.tsx'
 import { AdversaryCombatCard } from '../components/AdversaryCombatCard.tsx'
 import { adversaryTypeLabel } from '../i18n/labels.ts'
 import { t } from '../i18n/i18n.ts'
+import { useTableUi } from '../features/table/actions/tableUi.ts'
+import { TableActors } from '../features/table/components/TableActors.tsx'
+import { EnvironmentAtTable } from '../components/adventure/EnvironmentAtTable.tsx'
 
 export function CombatView({ go }: { go: (v: View) => void }) {
+  const layout = useTableUi((s) => s.layout)
   const combat = useStore((s) => s.combat)
   const pcs = usePcsInPlay()
   const fear = useStore((s) => s.fear)
@@ -64,6 +68,7 @@ export function CombatView({ go }: { go: (v: View) => void }) {
 
   const active = combat.adversaries.filter((a) => !a.defeated)
   const actedCount = combat.adversaries.filter((a) => a.acted).length
+  const Tools = layout === 'compact' ? 'details' : 'div'
 
   function spendEnvFear(f: Feature) {
     if (!f.fearCost) return
@@ -113,6 +118,8 @@ export function CombatView({ go }: { go: (v: View) => void }) {
       </div>
 
       {printing && <CombatSummaryPrint summary={printing} />}
+      {layout === 'compact' && <TableActors />}
+      <Tools className="panel">{layout === 'compact' && <summary>{t('Ambiente e strumenti dello scontro')}</summary>}
       <PacePanel />
       <FearGuide />
       <StagePanel />
@@ -126,11 +133,14 @@ export function CombatView({ go }: { go: (v: View) => void }) {
               {showEnv ? t('Nascondi') : t('Mostra')}
             </button>
           </div>
-          {showEnv && <EnvironmentBlock e={combat.environment} onUseFear={spendEnvFear} />}
+          {showEnv && (layout === 'compact' ? <EnvironmentAtTable environment={combat.environment} embedded /> : <EnvironmentBlock e={combat.environment} onUseFear={spendEnvFear} />)}
         </div>
       )}
 
-      <div className="split">
+      {layout === 'compact' && <AlliesPanel />}
+      <ColossusCombatPanel />
+      </Tools>
+      {layout === 'cards' && <div className="split">
         <aside className="stack">
           <h3>{t('Personaggi')}</h3>
           {pcs.map((pc) => (
@@ -146,9 +156,8 @@ export function CombatView({ go }: { go: (v: View) => void }) {
             ))}
           </div>
         </section>
-      </div>
+      </div>}
       {adding && <AddAdversaryModal onClose={() => setAdding(false)} />}
-      <ColossusCombatPanel />
       {deathPc && <DeathMoveModal pc={deathPc} onClose={() => setDeathPcId(null)} />}
     </div>
   )

@@ -5,15 +5,16 @@ import { pcsInPlay } from '../../rules/party.ts'
 import { tierOfLevel } from '../../rules/constants.ts'
 import { budgetRitual, celebrantProblem, CHANNEL_LIMITS, createRitual, emptyRituals, MAX_CHORUS, RITUAL_AREAS, RITUAL_POWERS, RITUAL_TRADITIONS, ritualDomainLabel, type RitualArea, type RitualDefinition, type RitualRecord } from '../../rules/rituals.ts'
 import { Modal } from '../common.tsx'
+import { t } from '../../i18n/i18n.ts'
 
 const narrativeFields = [
-  ['intent', 'Intento', 'Deve restare dentro quello del rituale conosciuto.', true],
-  ['targets', 'Bersagli', 'Chi o che cosa viene toccato, e come lo si raggiunge.', true],
-  ['duration', 'Durata', 'Si stabilisce prima del tiro.', true],
-  ['preparations', 'Preparativi, formule e luogo', 'Facoltativo fuori dal conflitto: basta descriverli.', false],
-  ['fearComplication', 'Complicazione con Paura (facoltativa)', 'Separata dall’effetto riuscito; vuota la decide il GM.', false],
-  ['failureA', 'Catastrofe A', 'Catastrofica ma proporzionata alla Potenza, annunciata prima.', true],
-  ['failureB', 'Catastrofe B', 'Con il fallimento con Speranza il giocatore sceglie fra A e B.', true],
+  ['intent', t('Intento'), t('Deve restare dentro quello del rituale conosciuto.'), true],
+  ['targets', t('Bersagli'), t('Chi o che cosa viene toccato, e come lo si raggiunge.'), true],
+  ['duration', t('Durata'), t('Si stabilisce prima del tiro.'), true],
+  ['preparations', t('Preparativi, formule e luogo'), t('Facoltativo fuori dal conflitto: basta descriverli.'), false],
+  ['fearComplication', t('Complicazione con Paura (facoltativa)'), t('Separata dall’effetto riuscito; vuota la decide il GM.'), false],
+  ['failureA', t('Catastrofe A'), t('Catastrofica ma proporzionata alla Potenza, annunciata prima.'), true],
+  ['failureB', t('Catastrofe B'), t('Con il fallimento con Speranza il giocatore sceglie fra A e B.'), true],
 ] as const
 
 function initialDraft(prior?: RitualRecord): RitualDefinition {
@@ -44,44 +45,44 @@ export function RitualEditor({ onClose, retryOf }: { onClose: () => void; retryO
   const weight = power ? power.weight * RITUAL_AREAS[draft.area].multiplier : 0
   const tier = lead ? tierOfLevel(lead.level) : 1, tierLimit = CHANNEL_LIMITS[tier - 1]
   const solo = lead && known ? budgetRitual(lead, { power: known.power, area: draft.area }, false) : undefined
-  return <Modal title={retryOf ? 'Nuovo tentativo del rito' : 'Nuovo rito'} onClose={onClose} wide>
+  return <Modal title={retryOf ? t('Nuovo tentativo del rito') : t('Nuovo rito')} onClose={onClose} wide>
     <form className="stack" onSubmit={(e) => {
       e.preventDefault()
-      if (retryOf && !prior) return setProblem('Il rito fallito di partenza non è più disponibile.')
+      if (retryOf && !prior) return setProblem(t('Il rito fallito di partenza non è più disponibile.'))
       const issue = runRitualAction((s) => {
         const result = createRitual(s.campaign.domainRituals ?? emptyRituals(), pcsInPlay(s.pcs, s.campaign), draft, uid('ritual'), Date.now())
-        const name = s.campaign.domainRituals?.known.find((k) => k.id === draft.knownId)?.name ?? 'Rito'
-        return { ...result, note: result.state ? `${name}: rito dichiarato, ${draft.inConflict ? 'iniziano i preparativi' : 'pronto per l’azione di attivazione'}. Nessuno Stress ancora pagato.` : undefined }
+        const name = s.campaign.domainRituals?.known.find((k) => k.id === draft.knownId)?.name ?? t('Rito')
+        return { ...result, note: result.state ? t('{name}: rito dichiarato, {inConflict}. Nessuno Stress ancora pagato.', { name, inConflict: draft.inConflict ? t('iniziano i preparativi') : t('pronto per l’azione di attivazione') }) : undefined }
       })
       if (issue) setProblem(issue)
       else onClose()
     }}>
-      <p className="muted">Il rito realizza l’intento del rituale conosciuto; area, bersagli e dettagli si scelgono adesso. Le capacità ufficiali specifiche hanno la precedenza.</p>
-      {retryOf && <div className="callout"><b>Ripartire da {prior?.name ?? 'un rito fallito'}</b><p>Dopo un fallimento non si ripete lo stesso rito identico: serve un cambiamento concreto nella finzione.</p><label className="field">Che cosa è cambiato (bersaglio, preparazione, catalizzatore, luogo, alleati, minaccia)?<textarea rows={3} required value={draft.newApproach ?? ''} onChange={(e) => patch('newApproach', e.target.value)} /></label></div>}
+      <p className="muted">{t('Il rito realizza l’intento del rituale conosciuto; area, bersagli e dettagli si scelgono adesso. Le capacità ufficiali specifiche hanno la precedenza.')}</p>
+      {retryOf && <div className="callout"><b>{t('Ripartire da {n}', { n: prior?.name ?? t('un rito fallito') })}</b><p>{t('Dopo un fallimento non si ripete lo stesso rito identico: serve un cambiamento concreto nella finzione.')}</p><label className="field">{t('Che cosa è cambiato (bersaglio, preparazione, catalizzatore, luogo, alleati, minaccia)?')}<textarea rows={3} required value={draft.newApproach ?? ''} onChange={(e) => patch('newApproach', e.target.value)} /></label></div>}
       <div className="grid cols-2">
-        <label className="field"><span>Celebrante</span><select value={draft.leadId} required onChange={(e) => setDraft((current) => ({ ...current, leadId: e.target.value, knownId: '' }))}><option value="">Scegli un celebrante…</option>{eligible.map((pc) => <option key={pc.id} value={pc.id}>{pc.name} · livello {pc.level}</option>)}</select></label>
-        <label className="field"><span>Rituale conosciuto</span><select value={draft.knownId} required disabled={!lead} onChange={(e) => {
+        <label className="field"><span>{t('Celebrante')}</span><select value={draft.leadId} required onChange={(e) => setDraft((current) => ({ ...current, leadId: e.target.value, knownId: '' }))}><option value="">{t('Scegli un celebrante…')}</option>{eligible.map((pc) => <option key={pc.id} value={pc.id}>{t('{name} · livello {level}', { name: pc.name, level: pc.level })}</option>)}</select></label>
+        <label className="field"><span>{t('Rituale conosciuto')}</span><select value={draft.knownId} required disabled={!lead} onChange={(e) => {
           const next = options.find((k) => k.id === e.target.value)
           setDraft((current) => ({ ...current, knownId: e.target.value, intent: current.intent || next?.intent || '' }))
-        }}><option value="">Scegli un rituale…</option>{options.map((k) => <option key={k.id} value={k.id}>{k.name} · {ritualDomainLabel(k.domain)} · {RITUAL_POWERS[k.power].name}</option>)}</select></label>
-        <label className="field"><span>Area</span><select value={draft.area} onChange={(e) => patch('area', e.target.value as RitualArea)}>{(Object.keys(RITUAL_AREAS) as RitualArea[]).map((key) => <option key={key} value={key}>{RITUAL_AREAS[key].name} · ×{RITUAL_AREAS[key].multiplier}</option>)}</select></label>
+        }}><option value="">{t('Scegli un rituale…')}</option>{options.map((k) => <option key={k.id} value={k.id}>{k.name} · {ritualDomainLabel(k.domain)} · {RITUAL_POWERS[k.power].name}</option>)}</select></label>
+        <label className="field"><span>{t('Area')}</span><select value={draft.area} onChange={(e) => patch('area', e.target.value as RitualArea)}>{(Object.keys(RITUAL_AREAS) as RitualArea[]).map((key) => <option key={key} value={key}>{RITUAL_AREAS[key].name} · ×{RITUAL_AREAS[key].multiplier}</option>)}</select></label>
       </div>
-      {eligible.length === 0 && <p role="status" className="callout">Manca un celebrante disponibile nel gruppo dell’avventura con un rituale dei propri Domini.</p>}
+      {eligible.length === 0 && <p role="status" className="callout">{t('Manca un celebrante disponibile nel gruppo dell’avventura con un rituale dei propri Domini.')}</p>}
       {known && power && <div className="callout stack tight">
-        <b>Peso {weight} · Difficoltà {power.difficulty} · {Math.max(1, Math.ceil(weight / 4))} Stress</b>
-        <small>{RITUAL_TRADITIONS[known.domain].name}: {RITUAL_TRADITIONS[known.domain].scope}. Confine: {RITUAL_TRADITIONS[known.domain].boundary}.</small>
-        <small>Limite di {lead!.name}: {tierLimit} (Rango {tier}); ogni co-celebrante con il Dominio aggiunge 1, fino a +{MAX_CHORUS}. Un catalizzatore porta il Peso a {Math.ceil(weight / 2)}.</small>
-        {solo?.problem && <small>Da solo e senza catalizzatore il rito non può cominciare: {weight > tierLimit + MAX_CHORUS && Math.ceil(weight / 2) > tierLimit + MAX_CHORUS ? 'neanche con Coro e catalizzatore, serve un Ancoraggio.' : 'servono co-celebranti o un catalizzatore.'}</small>}
-        {known.catalyst && <small>Catalizzatore noto: {known.catalyst}.</small>}
+        <b>{t('Peso {weight} · Difficoltà {difficulty} · {max} Stress', { weight, difficulty: power.difficulty, max: Math.max(1, Math.ceil(weight / 4)) })}</b>
+        <small>{RITUAL_TRADITIONS[known.domain].name}: {t('{scope}. Confine: {boundary}', { scope: RITUAL_TRADITIONS[known.domain].scope, boundary: RITUAL_TRADITIONS[known.domain].boundary })}.</small>
+        <small>{t('Limite di {name}: {tierLimit} (Rango {tier}); ogni co-celebrante con il Dominio aggiunge 1, fino a +{MAX_CHORUS}. Un catalizzatore porta il Peso a {ceil}', { name: lead!.name, tierLimit, tier, MAX_CHORUS, ceil: Math.ceil(weight / 2) })}.</small>
+        {solo?.problem && <small>{t('Da solo e senza catalizzatore il rito non può cominciare:')}{' '}{weight > tierLimit + MAX_CHORUS && Math.ceil(weight / 2) > tierLimit + MAX_CHORUS ? t('neanche con Coro e catalizzatore, serve un Ancoraggio.') : t('servono co-celebranti o un catalizzatore.')}</small>}
+        {known.catalyst && <small>{t('Catalizzatore noto: {catalyst}', { catalyst: known.catalyst })}.</small>}
       </div>}
       <div className="grid cols-2">{narrativeFields.map(([key, label, placeholder, required]) => <label className="field" key={key}>{label}<textarea rows={3} value={draft[key]} placeholder={placeholder} onChange={(e) => patch(key, e.target.value)} required={required} /></label>)}</div>
-      <fieldset className="stack"><legend>Scena e preparazione</legend>
-        <label><input type="checkbox" checked={draft.inConflict} onChange={(e) => setDraft((current) => ({ ...current, inConflict: e.target.checked, threat: e.target.checked ? current.threat : '' }))} />Il rito si prepara durante un conflitto</label>
-        {draft.inConflict ? <><p>Conto di progresso da {power?.steps ?? '4/6/6/8'}: ogni partecipante propone un’azione sensata e diversa. A preparazione finita serve una nuova azione del celebrante per il Tiro Rituale.</p><label className="field">Difficoltà di riferimento dei preparativi<input type="number" min={1} step={1} required value={draft.preparationDC} onChange={(e) => patch('preparationDC', Number(e.target.value))} /></label><label className="field">Minaccia concreta (facoltativa)<textarea rows={2} value={draft.threat} onChange={(e) => patch('threat', e.target.value)} placeholder="Che cosa accade quando il Conto di conseguenze arriva a 0?" /><small>Solo una minaccia viva o un limite di tempo apre anche il Conto di conseguenze, della stessa misura.</small></label></> : <p>Fuori dal conflitto si descrivono i preparativi, si paga lo Stress e si fa un solo Tiro Rituale.</p>}
+      <fieldset className="stack"><legend>{t('Scena e preparazione')}</legend>
+        <label><input type="checkbox" checked={draft.inConflict} onChange={(e) => setDraft((current) => ({ ...current, inConflict: e.target.checked, threat: e.target.checked ? current.threat : '' }))} />{t('Il rito si prepara durante un conflitto')}</label>
+        {draft.inConflict ? <><p>{t('Conto di progresso da {n}: ogni partecipante propone un’azione sensata e diversa. A preparazione finita serve una nuova azione del celebrante per il Tiro Rituale.', { n: power?.steps ?? '4/6/6/8' })}</p><label className="field">{t('Difficoltà di riferimento dei preparativi')}<input type="number" min={1} step={1} required value={draft.preparationDC} onChange={(e) => patch('preparationDC', Number(e.target.value))} /></label><label className="field">{t('Minaccia concreta (facoltativa)')}<textarea rows={2} value={draft.threat} onChange={(e) => patch('threat', e.target.value)} placeholder={t('Che cosa accade quando il Conto di conseguenze arriva a 0?')} /><small>{t('Solo una minaccia viva o un limite di tempo apre anche il Conto di conseguenze, della stessa misura.')}</small></label></> : <p>{t('Fuori dal conflitto si descrivono i preparativi, si paga lo Stress e si fa un solo Tiro Rituale.')}</p>}
       </fieldset>
-      <label className="callout"><input type="checkbox" checked={draft.confirmed} required onChange={(e) => patch('confirmed', e.target.checked)} />Confermo con il gruppo che l’intento resta in quello del rituale conosciuto e che il rito non infligge danni diretti, non applica né toglie condizioni, non cambia PF, Stress, Speranza, Paura o Armatura, non riproduce carte o privilegi, non crea equipaggiamento o creature e non vincola la volontà di nessuno. Le catastrofi sono annunciate prima del pagamento.</label>
+      <label className="callout"><input type="checkbox" checked={draft.confirmed} required onChange={(e) => patch('confirmed', e.target.checked)} />{t('Confermo con il gruppo che l’intento resta in quello del rituale conosciuto e che il rito non infligge danni diretti, non applica né toglie condizioni, non cambia PF, Stress, Speranza, Paura o Armatura, non riproduce carte o privilegi, non crea equipaggiamento o creature e non vincola la volontà di nessuno. Le catastrofi sono annunciate prima del pagamento.')}</label>
       {problem && <p role="alert" className="callout fear">{problem}</p>}
-      <div className="row"><button type="submit" className="primary" disabled={!lead || !known}>Conferma il rito</button><button type="button" className="ghost" onClick={onClose}>Annulla</button></div>
+      <div className="row"><button type="submit" className="primary" disabled={!lead || !known}>{t('Conferma il rito')}</button><button type="button" className="ghost" onClick={onClose}>{t('Annulla')}</button></div>
     </form>
   </Modal>
 }

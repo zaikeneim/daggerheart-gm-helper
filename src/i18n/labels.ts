@@ -72,6 +72,9 @@ export const communityLabel = (name: string): string => (english() ? COMMUNITY_E
 /** Nome italiano con quello inglese fra parentesi (classi, trasformazioni); in inglese basta il secondo */
 export const bilingualName = (name: string, nameEn: string): string => (english() ? nameEn : `${name} (${nameEn})`)
 
+/** «PNG» per un solo personaggio: la sigla italiana è invariabile, quella inglese no («PNG» nel dizionario è «NPCs») */
+export const npcAbbr = (): string => (english() ? 'NPC' : 'PNG')
+
 /**
  * Privilegi della Speranza e privilegi di classe dei manuali: il nome italiano resta la chiave per cercare il testo nel
  * manuale importato, in inglese si mostra il nome del manuale inglese (Hope & Fear: traduzione da verificare).

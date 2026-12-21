@@ -8,8 +8,10 @@ import { newPc, useStore } from '../../store/useStore.ts'
 import { useUndo } from '../../store/undo.ts'
 import { EnvironmentAtTable } from './EnvironmentAtTable.tsx'
 import { EnvironmentActionDialog } from './EnvironmentActionDialog.tsx'
+import { useTableUi } from '../../features/table/actions/tableUi.ts'
 
 beforeEach(() => {
+  useTableUi.setState({ layout: 'cards', action: null, receipt: null })
   useStore.persist.clearStorage()
   useStore.getState().resetAll()
   useStore.setState({

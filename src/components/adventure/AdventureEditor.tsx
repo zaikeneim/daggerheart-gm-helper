@@ -8,6 +8,7 @@ import { AdventureText } from './AdventureText.tsx'
 import { Icon } from '../ui/Icon.tsx'
 import { SceneEnvironmentEditor } from './SceneEnvironmentEditor.tsx'
 import { ENTRY_LISTS, gmParagraphToEntry, moveEntry } from './adventureMoves.ts'
+import { t } from '../../i18n/i18n.ts'
 
 export type AdventureProgress = Pick<CampaignAdventure, 'currentSceneId' | 'playedSceneIds' | 'sceneNotes'>
 
@@ -66,13 +67,13 @@ export function AdventureMetaEditor({ adventure, apply }: { adventure: Adventure
   return (
     <div className="panel stack tight">
       <label className="field">
-        <span>Titolo dell’avventura</span>
-        <CommitInput label="Titolo dell’avventura" value={adventure.title} onCommit={(title) => apply({ ...adventure, title })} />
+        <span>{t('Titolo dell’avventura')}</span>
+        <CommitInput label={t('Titolo dell’avventura')} value={adventure.title} onCommit={(title) => apply({ ...adventure, title })} />
       </label>
       <label>
-        <input type="checkbox" checked={adventure.shareable} onChange={(e) => apply({ ...adventure, shareable: e.target.checked })} /> Può uscire dal browser (backup completo ed esportazione)
+        <input type="checkbox" checked={adventure.shareable} onChange={(e) => apply({ ...adventure, shareable: e.target.checked })} />{' '}{t('Può uscire dal browser (backup completo ed esportazione)')}
       </label>
-      <small className="muted">Le correzioni valgono per tutte le campagne che usano quest’avventura. Finché resti in modifica puoi annullarle una per una.</small>
+      <small className="muted">{t('Le correzioni valgono per tutte le campagne che usano quest’avventura. Finché resti in modifica puoi annullarle una per una.')}</small>
     </div>
   )
 }
@@ -100,7 +101,7 @@ export function SceneEditor({
   const next = nextInPart(adventure, scene.id)
 
   async function split(index: number) {
-    const title = await promptDialog({ title: 'Nuova scena da questo paragrafo', label: 'Titolo della nuova scena', defaultValue: 'Nuova scena', confirmLabel: 'Dividi' })
+    const title = await promptDialog({ title: t('Nuova scena da questo paragrafo'), label: t('Titolo della nuova scena'), defaultValue: t('Nuova scena'), confirmLabel: t('Dividi') })
     if (!title?.trim()) return
     const id = uid('scene')
     apply(splitScene(adventure, scene.id, index, title.trim(), id))
@@ -110,9 +111,9 @@ export function SceneEditor({
   async function merge() {
     if (!next) return
     const ok = await confirmDialog({
-      title: `Unire «${scene.title}» e «${next.title}»?`,
-      message: `Testo, difficoltà, conti alla rovescia e collegamenti di «${next.title}» passano in questa scena; anche avanzamento e appunti si uniscono.`,
-      confirmLabel: 'Unisci',
+      title: t('Unire «{title}» e «{title2}»?', { title: scene.title, title2: next.title }),
+      message: t('Testo, difficoltà, conti alla rovescia e collegamenti di «{title}» passano in questa scena; anche avanzamento e appunti si uniscono.', { title: next.title }),
+      confirmLabel: t('Unisci'),
     })
     if (!ok) return
     const merged = mergeWithNext(adventure, scene.id)
@@ -121,9 +122,9 @@ export function SceneEditor({
 
   async function remove() {
     const ok = await confirmDialog({
-      title: `Eliminare «${scene.title}»?`,
-      message: 'Il testo della scena e i suoi appunti in questa campagna spariscono. Finché resti in modifica puoi annullare.',
-      confirmLabel: 'Elimina',
+      title: t('Eliminare «{title}»?', { title: scene.title }),
+      message: t('Il testo della scena e i suoi appunti in questa campagna spariscono. Finché resti in modifica puoi annullare.'),
+      confirmLabel: t('Elimina'),
       danger: true,
     })
     if (!ok) return
@@ -136,36 +137,36 @@ export function SceneEditor({
     apply(setSceneLinks(adventure, scene.id, { adversaryIds: on ? [...scene.adversaryIds, id] : scene.adversaryIds.filter((x) => x !== id), environmentId: scene.environmentId }))
 
   return (
-    <section className="panel stack reading scene-editor" aria-label={`Modifica di ${scene.title}`}>
+    <section className="panel stack reading scene-editor" aria-label={t('Modifica di {title}', { title: scene.title })}>
       <small className="muted">{partTitle}</small>
-      <CommitInput label="Titolo della scena" className="scene-title-input" value={scene.title} onCommit={(t) => apply(renameScene(adventure, scene.id, t))} />
+      <CommitInput label={t('Titolo della scena')} className="scene-title-input" value={scene.title} onCommit={(item) => apply(renameScene(adventure, scene.id, item))} />
 
-      <h4>Da leggere ai giocatori</h4>
-      {scene.readAloud.length === 0 && <small className="muted">Nessun testo da leggere: sposta qui un paragrafo delle note con «↑ Da leggere».</small>}
+      <h4>{t('Da leggere ai giocatori')}</h4>
+      {scene.readAloud.length === 0 && <small className="muted">{t('Nessun testo da leggere: sposta qui un paragrafo delle note con «↑ Da leggere».')}</small>}
       {scene.readAloud.map((p, i) => (
         <div key={`r${i}`} className="edit-paragraph read-aloud">
           <AdventureText text={p} />
-          <button className="small" onClick={() => apply(readAloudToGm(adventure, scene.id, i))} aria-label={`Sposta il paragrafo ${i + 1} da leggere nelle note del GM`}>
-            ↓ Note del GM
+          <button className="small" onClick={() => apply(readAloudToGm(adventure, scene.id, i))} aria-label={t('Sposta il paragrafo {n} da leggere nelle note del GM', { n: i + 1 })}>
+            {t('↓ Note del GM')}
           </button>
         </div>
       ))}
 
-      <h4>Note del GM</h4>
-      {gm.length === 0 && <small className="muted">Nessuna nota.</small>}
+      <h4>{t('Note del GM')}</h4>
+      {gm.length === 0 && <small className="muted">{t('Nessuna nota.')}</small>}
       {gm.map((p, i) => (
         <div key={`g${i}`} className="edit-paragraph">
           <AdventureText text={p} />
           <span className="row tight">
-            <button className="small" onClick={() => apply(gmToReadAloud(adventure, scene.id, i))} aria-label={`Sposta la nota ${i + 1} nel testo da leggere`}>
-              ↑ Da leggere
+            <button className="small" onClick={() => apply(gmToReadAloud(adventure, scene.id, i))} aria-label={t('Sposta la nota {n} nel testo da leggere', { n: i + 1 })}>
+              {t('↑ Da leggere')}
             </button>
             {i > 0 && (
-              <button className="small" onClick={() => void split(i)} aria-label={`Nuova scena dalla nota ${i + 1}`}>
-                <Icon name="scissors" /> Nuova scena da qui
+              <button className="small" onClick={() => void split(i)} aria-label={t('Nuova scena dalla nota {n}', { n: i + 1 })}>
+                <Icon name="scissors" />{' '}{t('Nuova scena da qui')}
               </button>
             )}
-            <MoveToList label={`Sposta la nota ${i + 1} in un elenco dell’avventura`} onMove={(to) => apply(gmParagraphToEntry(adventure, scene.id, i, to, uid('entry')))} />
+            <MoveToList label={t('Sposta la nota {n} in un elenco dell’avventura', { n: i + 1 })} onMove={(to) => apply(gmParagraphToEntry(adventure, scene.id, i, to, uid('entry')))} />
           </span>
         </div>
       ))}
@@ -173,7 +174,7 @@ export function SceneEditor({
       <SceneEnvironmentEditor key={`${scene.id}:${scene.encounter?.environmentId ?? scene.environmentId ?? ''}`} adventure={adventure} scene={scene} apply={apply} />
       {bestiary.adversaries.length > 0 && (
         <fieldset className="plain stack tight">
-          <legend>Avversari della scena</legend>
+          <legend>{t('Avversari della scena')}</legend>
           <div className="row tight">
             {bestiary.adversaries.map((a) => (
               <label key={a.id}>
@@ -185,11 +186,11 @@ export function SceneEditor({
       )}
 
       <div className="row tight">
-        <button disabled={!next} onClick={() => void merge()} title={next ? undefined : 'È l’ultima scena della parte'}>
-          Unisci con la successiva{next ? ` («${next.title}»)` : ''}
+        <button disabled={!next} onClick={() => void merge()} title={next ? undefined : t('È l’ultima scena della parte')}>
+          {t('Unisci con la successiva')}{next ? t(' («{title}»)', { title: next.title }) : ''}
         </button>
         <button className="danger" onClick={() => void remove()}>
-          Elimina la scena
+          {t('Elimina la scena')}
         </button>
       </div>
     </section>
@@ -207,7 +208,7 @@ function MoveToList({ label, except, onMove }: { label: string; except?: EntryLi
         if (e.target.value) onMove(e.target.value as EntryListKey)
       }}
     >
-      <option value="">Sposta in…</option>
+      <option value="">{t('Sposta in…')}</option>
       {ENTRY_LISTS.filter((l) => l.key !== except).map((l) => (
         <option key={l.key} value={l.key}>
           {l.label}
@@ -223,9 +224,9 @@ export function EntryEditor({ adventure, list, entries, apply }: { adventure: Ad
       {entries.map((e) => (
         <article key={e.id} className="panel stack tight reading">
           <div className="row tight">
-            <CommitInput label="Nome" placeholder="Nome" value={e.name} onCommit={(name) => apply(renameEntry(adventure, list, e.id, { name, tag: e.tag }))} />
-            <CommitInput label={`Ruolo di ${e.name || 'questa voce'}`} placeholder="Ruolo" allowEmpty value={e.tag} onCommit={(tag) => apply(renameEntry(adventure, list, e.id, { name: e.name, tag }))} />
-            <MoveToList label={`Sposta ${e.name || 'questa voce'} in un altro elenco`} except={list} onMove={(to) => apply(moveEntry(adventure, list, to, e.id))} />
+            <CommitInput label={t('Nome')} placeholder={t('Nome')} value={e.name} onCommit={(name) => apply(renameEntry(adventure, list, e.id, { name, tag: e.tag }))} />
+            <CommitInput label={t('Ruolo di {name}', { name: e.name || t('questa voce') })} placeholder={t('Ruolo')} allowEmpty value={e.tag} onCommit={(tag) => apply(renameEntry(adventure, list, e.id, { name: e.name, tag }))} />
+            <MoveToList label={t('Sposta {name} in un altro elenco', { name: e.name || t('questa voce') })} except={list} onMove={(to) => apply(moveEntry(adventure, list, to, e.id))} />
           </div>
           <AdventureText text={e.text} />
         </article>

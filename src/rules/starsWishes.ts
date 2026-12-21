@@ -1,4 +1,5 @@
 import type { CampaignHistoryEntry } from '../types.ts'
+import { t } from '../i18n/i18n.ts'
 
 /**
  * Stelle e desideri (Stars and Wishes, tecnica di Lu Quade): a fine sessione ognuno, GM compreso, dice prima un
@@ -28,7 +29,7 @@ export interface SessionFeedback { stars: SessionStar[]; wishes: SessionWish[]; 
 export interface FeedbackDraft { from: string; fromPcId?: string; toPcId?: string; text: string }
 
 export const FEEDBACK_LIMITS = { entries: 40, text: 600, from: 80, id: 160 } as const
-export const WISH_STATUS_LABEL: Record<WishStatus, string> = { open: 'aperto', granted: 'esaudito', dropped: 'lasciato cadere' }
+export const WISH_STATUS_LABEL: Record<WishStatus, string> = { open: 'aperto', granted: 'esaudito', dropped: t('lasciato cadere') }
 
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
 const id = (value: unknown): value is string => typeof value === 'string' && !!value.trim() && value.length <= FEEDBACK_LIMITS.id
@@ -67,12 +68,12 @@ export function sessionEntry(history: CampaignHistoryEntry[], number: number): C
 export const feedbackRecorded = (history: CampaignHistoryEntry[], number: number): boolean => history.some((h) => h.session === number && !!sessionFeedback(h))
 
 function drafts(list: FeedbackDraft[], label: string): { items?: FeedbackDraft[]; problem?: string } {
-  if (!Array.isArray(list) || list.length > FEEDBACK_LIMITS.entries) return { problem: `Troppe voci fra ${label}.` }
+  if (!Array.isArray(list) || list.length > FEEDBACK_LIMITS.entries) return { problem: t('Troppe voci fra {label}.', { label }) }
   const items: FeedbackDraft[] = []
   for (const entry of list) {
-    if (!object(entry)) return { problem: `Voce non valida fra ${label}.` }
+    if (!object(entry)) return { problem: t('Voce non valida fra {label}.', { label }) }
     const body = text(entry.text, FEEDBACK_LIMITS.text), from = text(entry.from, FEEDBACK_LIMITS.from)
-    if (body === undefined || from === undefined) return { problem: `Testo troppo lungo fra ${label} (massimo ${FEEDBACK_LIMITS.text} caratteri, nome ${FEEDBACK_LIMITS.from}).` }
+    if (body === undefined || from === undefined) return { problem: t('Testo troppo lungo fra {label} (massimo {text} caratteri, nome {from}).', { label, text: FEEDBACK_LIMITS.text, from: FEEDBACK_LIMITS.from }) }
     if (!body) continue
     items.push({ from, text: body, ...(id(entry.fromPcId) ? { fromPcId: entry.fromPcId } : {}), ...(id(entry.toPcId) ? { toPcId: entry.toPcId } : {}) })
   }
@@ -84,10 +85,10 @@ function drafts(list: FeedbackDraft[], label: string): { items?: FeedbackDraft[]
  * stessa sessione sostituisce le stelle e aggiorna i desideri dello stesso autore, conservando quelli già esauditi.
  */
 export function recordSessionFeedback(history: CampaignHistoryEntry[], input: { session: number; stars: FeedbackDraft[]; wishes: FeedbackDraft[] }, makeId: (prefix: string) => string, now: number): { history?: CampaignHistoryEntry[]; entryId?: string; problem?: string } {
-  if (!session(input.session) || input.session < 1) return { problem: 'Numero di sessione non valido.' }
-  const stars = drafts(input.stars, 'le stelle'), wishes = drafts(input.wishes, 'i desideri')
+  if (!session(input.session) || input.session < 1) return { problem: t('Numero di sessione non valido.') }
+  const stars = drafts(input.stars, t('le stelle')), wishes = drafts(input.wishes, t('i desideri'))
   if (!stars.items || !wishes.items) return { problem: stars.problem ?? wishes.problem }
-  if (!stars.items.length && !wishes.items.length) return { problem: 'Scrivi almeno una stella o un desiderio.' }
+  if (!stars.items.length && !wishes.items.length) return { problem: t('Scrivi almeno una stella o un desiderio.') }
   const existing = sessionEntry(history, input.session), previous = sessionFeedback(existing)
   const resolved = (previous?.wishes ?? []).filter((w) => w.status !== 'open')
   const feedback: SessionFeedback = {
@@ -96,7 +97,7 @@ export function recordSessionFeedback(history: CampaignHistoryEntry[], input: { 
     recordedAt: now,
   }
   if (existing) return { entryId: existing.id, history: history.map((h) => h.id === existing.id ? { ...h, feedback, updatedAt: now } : h) }
-  const entry: CampaignHistoryEntry = { id: makeId('hist'), session: input.session, title: `Sessione ${input.session}`, playerRecap: '', gmNotes: '', createdAt: now, updatedAt: now, feedback }
+  const entry: CampaignHistoryEntry = { id: makeId('hist'), session: input.session, title: t('Sessione {session}', { session: input.session }), playerRecap: '', gmNotes: '', createdAt: now, updatedAt: now, feedback }
   return { entryId: entry.id, history: [...history, entry] }
 }
 
@@ -108,9 +109,9 @@ export function campaignWishes(history: CampaignHistoryEntry[], status: WishStat
 }
 
 export function setWishStatus(history: CampaignHistoryEntry[], entryId: string, wishId: string, status: WishStatus, currentSession: number, now: number): { history?: CampaignHistoryEntry[]; problem?: string } {
-  if (!['open', 'granted', 'dropped'].includes(status) || !session(currentSession)) return { problem: 'Stato del desiderio non valido.' }
+  if (!['open', 'granted', 'dropped'].includes(status) || !session(currentSession)) return { problem: t('Stato del desiderio non valido.') }
   const entry = history.find((h) => h.id === entryId), feedback = sessionFeedback(entry)
-  if (!entry || !feedback?.wishes.some((w) => w.id === wishId)) return { problem: 'Desiderio non più presente nello storico.' }
+  if (!entry || !feedback?.wishes.some((w) => w.id === wishId)) return { problem: t('Desiderio non più presente nello storico.') }
   const wishes = feedback.wishes.map((w) => {
     if (w.id !== wishId) return w
     const next: SessionWish = { ...w, status }

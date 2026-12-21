@@ -1,5 +1,6 @@
 import type { NpcFeatureIdea } from '../data/npcs.ts'
 import type { CampaignNpc, NpcFeature } from '../types.ts'
+import { t } from '../i18n/i18n.ts'
 
 /** Lista vuota stabile: i selettori dello store devono restituire sempre lo stesso riferimento */
 export const NO_NPCS: CampaignNpc[] = []
@@ -41,6 +42,6 @@ export function restoreNpc(npc: CampaignNpc): CampaignNpc {
 }
 
 export function dieLabel(f: NpcFeature): string {
-  if (f.dieMax === null) return 'senza limite'
+  if (f.dieMax === null) return t('senza limite')
   return f.die && f.die > 0 ? `d${f.die}` : 'esaurita'
 }

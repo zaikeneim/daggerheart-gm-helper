@@ -15,6 +15,7 @@ import { AdventurePanel } from './AdventurePanel.tsx'
 import { AdventureReader, AdventureSceneNotes } from './AdventureReader.tsx'
 import { CurrentScene } from './CurrentScene.tsx'
 import { applyAttachPlan } from './adventureHooks.ts'
+import { useTableUi } from '../../features/table/actions/tableUi.ts'
 
 // archivio del browser in memoria: happy-dom non ha IndexedDB
 const { blobs } = vi.hoisted(() => ({ blobs: new Map<string, Blob>() }))
@@ -33,6 +34,8 @@ vi.mock('../../storage/blobStore.ts', () => ({
 }))
 
 beforeEach(() => {
+  // Questi casi verificano il lettore con la procedura dedicata; la console compatta ha prove E2E separate.
+  useTableUi.setState({ layout: 'cards', action: null, receipt: null })
   blobs.clear()
   useStore.getState().resetAll()
 })

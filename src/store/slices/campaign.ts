@@ -1,6 +1,7 @@
 /** Campagna, modello di campagna e storico delle sessioni */
 import { presetFor } from '../../rules/campaign.ts'
 import { uid, type State, type StoreSet, type StoreGet } from '../core.ts'
+import { sameText } from '../../i18n/i18n.ts'
 import type { Campaign, CampaignHistoryEntry } from '../../types.ts'
 import { recapSelection, selectedRecapIds } from '../../rules/campaignHistory.ts'
 
@@ -20,7 +21,7 @@ export const campaignSlice = (set: StoreSet, get: StoreGet): Pick<State, 'setCam
     const patch: Partial<Campaign> = { frame, mapKey: frame?.mapKey ?? campaign.mapKey }
     const preset = applyPreset ? presetFor(frame?.id) : undefined
     if (preset) {
-      const has = (list: { name: string }[], name: string) => list.some((x) => x.name === name)
+      const has = (list: { name: string }[], name: string) => list.some((x) => sameText(x.name, name))
       patch.trackers = [...campaign.trackers, ...preset.trackers.filter((t) => !has(campaign.trackers, t.name)).map((t) => ({ ...t, id: uid('trk') }))]
       patch.factions = [...campaign.factions, ...preset.factions.filter((f) => !has(campaign.factions, f.name)).map((f) => ({ ...f, id: uid('fac') }))]
       patch.tables = [...campaign.tables, ...preset.tables.filter((t) => !has(campaign.tables, t.name)).map((t) => ({ ...t, id: uid('tab') }))]

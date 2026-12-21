@@ -21,6 +21,7 @@ import { isDoomRule } from '../../rules/destiny.ts'
 import { TableCard } from './TableCard.tsx'
 import { VillainPanel } from './VillainPanel.tsx'
 import { Icon } from '../ui/Icon.tsx'
+import { t } from '../../i18n/i18n.ts'
 export { TableCard } from './TableCard.tsx'
 const EnduranceDialog = lazy(() => import('./EnduranceDialog.tsx'))
 
@@ -58,107 +59,107 @@ function TrackersSection() {
   const setCampaign = useStore((s) => s.setCampaign)
   const [editing, setEditing] = useState<CampaignTracker | null>(null)
   const [enduranceId, setEnduranceId] = useState<string | null>(null)
-  const update = (id: string, patch: Partial<CampaignTracker>) => setCampaign({ trackers: trackers.map((t) => (t.id === id ? { ...t, ...patch } : t)) })
+  const update = (id: string, patch: Partial<CampaignTracker>) => setCampaign({ trackers: trackers.map((item) => (item.id === id ? { ...item, ...patch } : item)) })
 
   /** Nuova casella: la Paura usa il totale precedente, non include la casella appena marcata. */
-  function step(t: CampaignTracker, delta: number) {
-    if (useStore.getState().campaign.destiny !== undefined && isDoomRule(t.rule)) return
-    const value = trackerValue(t, delta)
-    update(t.id, { value })
-    if (t.rule === 'doom-4' && delta > 0 && value > t.value && t.value > 0) useStore.getState().changeFear(t.value, `${t.name}: ${t.value} ${t.value === 1 ? 'casella già segnata' : 'caselle già segnate'}`)
+  function step(item: CampaignTracker, delta: number) {
+    if (useStore.getState().campaign.destiny !== undefined && isDoomRule(item.rule)) return
+    const value = trackerValue(item, delta)
+    update(item.id, { value })
+    if (item.rule === 'doom-4' && delta > 0 && value > item.value && item.value > 0) useStore.getState().changeFear(item.value, `${item.name}: ${item.value} ${item.value === 1 ? t('casella già segnata') : t('caselle già segnate')}`)
   }
 
   return (
     <section className="panel stack">
       <div className="row between">
-        <h3>Tracciati e segnalini</h3>
+        <h3>{t('Tracciati e segnalini')}</h3>
         <button
           className="small primary"
           onClick={() => setEditing({ id: '', name: '', perPc: false, value: 0, pcValues: {}, min: 0, max: null, sessionReset: 'none', note: '' })}
         >
-          + Nuovo
+          {t('+ Nuovo')}
         </button>
       </div>
-      <small className="muted">Contatori di campagna (es. il potere di un nemico) o segnalini per ogni PG (es. corruzione). I segnalini dei PG compaiono anche nelle loro schede al tavolo.</small>
-      {trackers.length === 0 && <p className="muted">Nessun tracciato.</p>}
-      {trackers.map((t) => (
-        <div key={t.id} className="card">
+      <small className="muted">{t('Contatori di campagna (es. il potere di un nemico) o segnalini per ogni PG (es. corruzione). I segnalini dei PG compaiono anche nelle loro schede al tavolo.')}</small>
+      {trackers.length === 0 && <p className="muted">{t('Nessun tracciato.')}</p>}
+      {trackers.map((item) => (
+        <div key={item.id} className="card">
           <div className="row between">
             <span className="row tight">
-              <b>{t.name}</b>
-              {t.perPc && <span className="tag">per PG</span>}
-              {t.sessionReset === 'clearToFear' && <span className="tag fear">a inizio sessione → Paura</span>}
-              {t.sessionReset === 'clear' && <span className="tag">azzerati a inizio sessione</span>}
-              {t.rule && t.rule !== 'endurance' && (
-                <span className={`tag ${t.rule === 'doom-4' || t.value >= DOOM_THRESHOLD ? 'danger' : ''}`} title={TRACKER_RULE_HINT[t.rule]}>
-                  {t.rule === 'doom-4' ? 'Paura a ogni casella' : t.value >= DOOM_THRESHOLD ? 'effetto attivo' : `effetto a ${DOOM_THRESHOLD}`}
+              <b>{item.name}</b>
+              {item.perPc && <span className="tag">{t('per PG')}</span>}
+              {item.sessionReset === 'clearToFear' && <span className="tag fear">{t('a inizio sessione → Paura')}</span>}
+              {item.sessionReset === 'clear' && <span className="tag">{t('azzerati a inizio sessione')}</span>}
+              {item.rule && item.rule !== 'endurance' && (
+                <span className={`tag ${item.rule === 'doom-4' || item.value >= DOOM_THRESHOLD ? 'danger' : ''}`} title={TRACKER_RULE_HINT[item.rule]}>
+                  {item.rule === 'doom-4' ? t('Paura a ogni casella') : item.value >= DOOM_THRESHOLD ? t('effetto attivo') : t('effetto a {DOOM_THRESHOLD}', { DOOM_THRESHOLD })}
                 </span>
               )}
             </span>
             <span className="row tight">
-              <button className="small ghost" disabled={destiny !== undefined && isDoomRule(t.rule)} onClick={() => setEditing(t)}>
-                Modifica
+              <button className="small ghost" disabled={destiny !== undefined && isDoomRule(item.rule)} onClick={() => setEditing(item)}>
+                {t('Modifica')}
               </button>
-              <button className="small ghost" disabled={destiny !== undefined && isDoomRule(t.rule)} onClick={async () => (await confirmDialog({ title: `Eliminare «${t.name}»?`, confirmLabel: 'Elimina', danger: true })) && setCampaign({ trackers: trackers.filter((x) => x.id !== t.id) })} aria-label={`Elimina ${t.name}`}>
+              <button className="small ghost" disabled={destiny !== undefined && isDoomRule(item.rule)} onClick={async () => (await confirmDialog({ title: t('Eliminare «{name}»?', { name: item.name }), confirmLabel: t('Elimina'), danger: true })) && setCampaign({ trackers: trackers.filter((x) => x.id !== item.id) })} aria-label={t('Elimina {name}', { name: item.name })}>
                 <Icon name="close" />
               </button>
             </span>
           </div>
-          {t.note && <small className="muted">{t.note}</small>}
-          {destiny !== undefined && isDoomRule(t.rule) ? <p><b>{t.value} caselle</b> · Gestite dalla Traccia del Destino: usa le caselle o una rettifica GM, non un contatore indipendente.</p> : !t.perPc ? (
+          {item.note && <small className="muted">{item.note}</small>}
+          {destiny !== undefined && isDoomRule(item.rule) ? <p><b>{t('{value} caselle', { value: item.value })}</b>{' '}{t('· Gestite dalla Traccia del Destino: usa le caselle o una rettifica GM, non un contatore indipendente.')}</p> : !item.perPc ? (
             <div className="row tight">
-              <button className="small" onClick={() => step(t, -1)} aria-label={`${t.name}: −1`}>
+              <button className="small" onClick={() => step(item, -1)} aria-label={t('{name}: −1', { name: item.name })}>
                 −
               </button>
-              <input type="number" aria-label={`Valore di ${t.name}`} value={t.value} onChange={(e) => update(t.id, { value: trackerValue({ ...t, value: 0 }, parseInt(e.target.value, 10) || 0) })} />
-              <button className="small" onClick={() => step(t, 1)} aria-label={`${t.name}: +1`}>
+              <input type="number" aria-label={t('Valore di {name}', { name: item.name })} value={item.value} onChange={(e) => update(item.id, { value: trackerValue({ ...item, value: 0 }, parseInt(e.target.value, 10) || 0) })} />
+              <button className="small" onClick={() => step(item, 1)} aria-label={t('{name}: +1', { name: item.name })}>
                 +
               </button>
-              {t.max !== null && (
+              {item.max !== null && (
                 <>
-                  <span className="muted">/ {t.max}</span>
+                  <span className="muted">/ {item.max}</span>
                   <div className="progress grow" style={{ maxWidth: 240 }}>
-                    <div style={{ width: `${Math.min(100, (t.value / Math.max(1, t.max)) * 100)}%` }} />
+                    <div style={{ width: `${Math.min(100, (item.value / Math.max(1, item.max)) * 100)}%` }} />
                   </div>
                 </>
               )}
             </div>
           ) : pcs.length === 0 ? (
-            <small className="muted">Nessun PG.</small>
+            <small className="muted">{t('Nessun PG.')}</small>
           ) : (
             <div className="row">
               {pcs.map((pc) => {
-                const v = pcTrackerValue(t, pc.id)
-                const setV = (n: number) => update(t.id, { pcValues: { ...t.pcValues, [pc.id]: Math.max(t.min, t.max === null ? n : Math.min(t.max, n)) } })
+                const v = pcTrackerValue(item, pc.id)
+                const setV = (n: number) => update(item.id, { pcValues: { ...item.pcValues, [pc.id]: Math.max(item.min, item.max === null ? n : Math.min(item.max, n)) } })
                 return (
                   <span key={pc.id} className="tag">
                     {pc.name}
-                    <button className="small ghost" style={{ padding: '0 0.3rem' }} onClick={() => setV(v - 1)} aria-label={`${t.name} ${pc.name} meno`}>
+                    <button className="small ghost" style={{ padding: '0 0.3rem' }} onClick={() => setV(v - 1)} aria-label={t('{name} {name2} meno', { name: item.name, name2: pc.name })}>
                       −
                     </button>
                     <b>{v}</b>
-                    {t.max !== null && `/${t.max}`}
-                    <button className="small ghost" style={{ padding: '0 0.3rem' }} onClick={() => setV(v + 1)} aria-label={`${t.name} ${pc.name} più`}>
+                    {item.max !== null && t('/{max}', { max: item.max })}
+                    <button className="small ghost" style={{ padding: '0 0.3rem' }} onClick={() => setV(v + 1)} aria-label={t('{name} {name2} più', { name: item.name, name2: pc.name })}>
                       +
                     </button>
                   </span>
                 )
               })}
-              {t.rule === 'endurance' && (
-                <button className="small" onClick={() => setEnduranceId(t.id)} title="Scegli il Dado Speranza e conferma i risultati prima di modificare il tavolo">
-                  Esagono selvaggio
+              {item.rule === 'endurance' && (
+                <button className="small" onClick={() => setEnduranceId(item.id)} title={t('Scegli il Dado Speranza e conferma i risultati prima di modificare il tavolo')}>
+                  {t('Esagono selvaggio')}
                 </button>
               )}
             </div>
           )}
         </div>
       ))}
-      {enduranceId && <Suspense fallback={<p role="status">Caricamento Resistenza…</p>}><EnduranceDialog trackerId={enduranceId} onClose={() => setEnduranceId(null)} /></Suspense>}
+      {enduranceId && <Suspense fallback={<p role="status">{t('Caricamento Resistenza…')}</p>}><EnduranceDialog trackerId={enduranceId} onClose={() => setEnduranceId(null)} /></Suspense>}
       {editing && (
         <TrackerModal
           tracker={editing}
-          onSave={(t) => {
-            setCampaign({ trackers: t.id ? trackers.map((x) => (x.id === t.id ? t : x)) : [...trackers, { ...t, id: uid('trk') }] })
+          onSave={(item) => {
+            setCampaign({ trackers: item.id ? trackers.map((x) => (x.id === item.id ? item : x)) : [...trackers, { ...item, id: uid('trk') }] })
             setEditing(null)
           }}
           onClose={() => setEditing(null)}
@@ -168,38 +169,38 @@ function TrackersSection() {
   )
 }
 
-function TrackerModal({ tracker, onSave, onClose }: { tracker: CampaignTracker; onSave: (t: CampaignTracker) => void; onClose: () => void }) {
-  const [t, setT] = useState(tracker)
-  const set = (patch: Partial<CampaignTracker>) => setT({ ...t, ...patch })
+function TrackerModal({ tracker, onSave, onClose }: { tracker: CampaignTracker; onSave: (item: CampaignTracker) => void; onClose: () => void }) {
+  const [item, setT] = useState(tracker)
+  const set = (patch: Partial<CampaignTracker>) => setT({ ...item, ...patch })
   return (
-    <Modal title={tracker.id ? 'Modifica tracciato' : 'Nuovo tracciato'} onClose={onClose}>
+    <Modal title={tracker.id ? t('Modifica tracciato') : t('Nuovo tracciato')} onClose={onClose}>
       <div className="fields">
-        <Field label="Nome">
-          <input autoFocus value={t.name} onChange={(e) => set({ name: e.target.value })} />
+        <Field label={t('Nome')}>
+          <input autoFocus value={item.name} onChange={(e) => set({ name: e.target.value })} />
         </Field>
-        <NumberField label="Minimo" value={t.min} onChange={(n) => set({ min: n })} />
-        <NumberField label="Massimo (0 = nessuno)" value={t.max ?? 0} onChange={(n) => set({ max: n > 0 ? n : null })} />
+        <NumberField label={t('Minimo')} value={item.min} onChange={(n) => set({ min: n })} />
+        <NumberField label={t('Massimo (0 = nessuno)')} value={item.max ?? 0} onChange={(n) => set({ max: n > 0 ? n : null })} />
       </div>
       <label>
-        <input type="checkbox" checked={t.perPc} onChange={(e) => set({ perPc: e.target.checked })} /> Segnalini separati per ogni PG
+        <input type="checkbox" checked={item.perPc} onChange={(e) => set({ perPc: e.target.checked })} />{' '}{t('Segnalini separati per ogni PG')}
       </label>
-      {t.perPc && (
-        <Field label="All'inizio di una nuova sessione">
-          <select value={t.sessionReset} onChange={(e) => set({ sessionReset: e.target.value as CampaignTracker['sessionReset'] })}>
-            <option value="none">Restano</option>
-            <option value="clear">Si azzerano</option>
-            <option value="clearToFear">Si azzerano e il GM guadagna altrettanta Paura</option>
+      {item.perPc && (
+        <Field label={t('All\'inizio di una nuova sessione')}>
+          <select value={item.sessionReset} onChange={(e) => set({ sessionReset: e.target.value as CampaignTracker['sessionReset'] })}>
+            <option value="none">{t('Restano')}</option>
+            <option value="clear">{t('Si azzerano')}</option>
+            <option value="clearToFear">{t('Si azzerano e il GM guadagna altrettanta Paura')}</option>
           </select>
         </Field>
       )}
-      <Field label="Promemoria (come si usa)">
-        <textarea rows={3} value={t.note} onChange={(e) => set({ note: e.target.value })} />
+      <Field label={t('Promemoria (come si usa)')}>
+        <textarea rows={3} value={item.note} onChange={(e) => set({ note: e.target.value })} />
       </Field>
       <div className="row">
-        <button className="primary" disabled={!t.name.trim()} onClick={() => onSave(t)}>
-          Salva
+        <button className="primary" disabled={!item.name.trim()} onClick={() => onSave(item)}>
+          {t('Salva')}
         </button>
-        <button onClick={onClose}>Annulla</button>
+        <button onClick={onClose}>{t('Annulla')}</button>
       </div>
     </Modal>
   )
@@ -226,23 +227,23 @@ function FactionsSection() {
 
   return (
     <section className="panel stack">
-      <h3>Fazioni e relazioni</h3>
-      <small className="muted">Da −3 (nemesi) a +3 (alleati stretti): più la relazione è intensa, più la fazione agirà per o contro l'altra.</small>
+      <h3>{t('Fazioni e relazioni')}</h3>
+      <small className="muted">{t('Da −3 (nemesi) a +3 (alleati stretti): più la relazione è intensa, più la fazione agirà per o contro l\'altra.')}</small>
       <div className="row tight">
-        <input className="grow" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} placeholder="Nome della fazione" />
+        <input className="grow" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} placeholder={t('Nome della fazione')} />
         <button className="small" onClick={add}>
-          Aggiungi
+          {t('Aggiungi')}
         </button>
       </div>
       {factions.length === 0 ? (
-        <p className="muted">Nessuna fazione.</p>
+        <p className="muted">{t('Nessuna fazione.')}</p>
       ) : (
         <>
           <div className="row tight">
             {factions.map((f) => (
               <span key={f.id} className="tag">
                 {f.name}
-                <button className="small ghost" style={{ padding: '0 0.2rem' }} onClick={async () => (await confirmDialog({ title: `Eliminare ${f.name}?`, confirmLabel: 'Elimina', danger: true })) && remove(f.id)} aria-label={`Rimuovi ${f.name}`}>
+                <button className="small ghost" style={{ padding: '0 0.2rem' }} onClick={async () => (await confirmDialog({ title: t('Eliminare {name}?', { name: f.name }), confirmLabel: t('Elimina'), danger: true })) && remove(f.id)} aria-label={t('Rimuovi {name}', { name: f.name })}>
                   <Icon name="close" />
                 </button>
               </span>
@@ -306,20 +307,20 @@ function TablesSection() {
   return (
     <section className="panel stack">
       <div className="row between">
-        <h3>Tabelle casuali</h3>
+        <h3>{t('Tabelle casuali')}</h3>
         <button className="small primary" onClick={() => setEditing({ id: '', name: '', die: 6, entries: [], afterRest: false, note: '' })}>
-          + Nuova
+          {t('+ Nuova')}
         </button>
       </div>
-      {tables.length === 0 && <p className="muted">Nessuna tabella. Utili per incontri casuali, meteo, voci di taverna, eventi durante i riposi.</p>}
-      {tables.map((t) => (
-        <TableCard key={t.id} table={t} onEdit={() => setEditing(t)} onDelete={async () => (await confirmDialog({ title: `Eliminare «${t.name}»?`, confirmLabel: 'Elimina', danger: true })) && setCampaign({ tables: tables.filter((x) => x.id !== t.id) })} />
+      {tables.length === 0 && <p className="muted">{t('Nessuna tabella. Utili per incontri casuali, meteo, voci di taverna, eventi durante i riposi.')}</p>}
+      {tables.map((item) => (
+        <TableCard key={item.id} table={item} onEdit={() => setEditing(item)} onDelete={async () => (await confirmDialog({ title: t('Eliminare «{name}»?', { name: item.name }), confirmLabel: t('Elimina'), danger: true })) && setCampaign({ tables: tables.filter((x) => x.id !== item.id) })} />
       ))}
       {editing && (
         <TableModal
           table={editing}
-          onSave={(t) => {
-            setCampaign({ tables: t.id ? tables.map((x) => (x.id === t.id ? t : x)) : [...tables, { ...t, id: uid('tab') }] })
+          onSave={(item) => {
+            setCampaign({ tables: item.id ? tables.map((x) => (x.id === item.id ? item : x)) : [...tables, { ...item, id: uid('tab') }] })
             setEditing(null)
           }}
           onClose={() => setEditing(null)}
@@ -329,20 +330,20 @@ function TablesSection() {
   )
 }
 
-function TableModal({ table, onSave, onClose }: { table: RandomTable; onSave: (t: RandomTable) => void; onClose: () => void }) {
-  const [t, setT] = useState(table)
+function TableModal({ table, onSave, onClose }: { table: RandomTable; onSave: (item: RandomTable) => void; onClose: () => void }) {
+  const [item, setT] = useState(table)
   const [text, setText] = useState(formatTableEntries(table.entries))
   const entries = parseTableEntries(text)
   const covered = new Set(entries.flatMap((e) => Array.from({ length: e.to - e.from + 1 }, (_, i) => e.from + i)))
-  const missing = Array.from({ length: t.die }, (_, i) => i + 1).filter((n) => !covered.has(n))
+  const missing = Array.from({ length: item.die }, (_, i) => i + 1).filter((n) => !covered.has(n))
   return (
-    <Modal title={table.id ? 'Modifica tabella' : 'Nuova tabella'} onClose={onClose} wide>
+    <Modal title={table.id ? t('Modifica tabella') : t('Nuova tabella')} onClose={onClose} wide>
       <div className="fields">
-        <Field label="Nome">
-          <input autoFocus value={t.name} onChange={(e) => setT({ ...t, name: e.target.value })} />
+        <Field label={t('Nome')}>
+          <input autoFocus value={item.name} onChange={(e) => setT({ ...item, name: e.target.value })} />
         </Field>
-        <Field label="Dado">
-          <select value={t.die} onChange={(e) => setT({ ...t, die: parseInt(e.target.value, 10) })}>
+        <Field label={t('Dado')}>
+          <select value={item.die} onChange={(e) => setT({ ...item, die: parseInt(e.target.value, 10) })}>
             {[4, 6, 8, 10, 12, 20, 100].map((d) => (
               <option key={d} value={d}>
                 d{d}
@@ -351,21 +352,21 @@ function TableModal({ table, onSave, onClose }: { table: RandomTable; onSave: (t
           </select>
         </Field>
       </div>
-      <Field label="Voci, una per riga: '1-2: testo'. Effetti automatici tra parentesi: [+1 Paura], [+1 Speranza a ogni PG]">
-        <textarea rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder={'1-3: Pioggia battente\n4-5: Nebbia fitta [+1 Paura]\n6: Cielo limpido [+1 Speranza a ogni PG]'} />
+      <Field label={t('Voci, una per riga: \'1-2: testo\'. Effetti automatici tra parentesi: [+1 Paura], [+1 Speranza a ogni PG]')}>
+        <textarea rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('1-3: Pioggia battente\n4-5: Nebbia fitta [+1 Paura]\n6: Cielo limpido [+1 Speranza a ogni PG]')} />
       </Field>
-      {missing.length > 0 && entries.length > 0 && <small className="tag warn">Risultati senza voce: {missing.join(', ')}</small>}
+      {missing.length > 0 && entries.length > 0 && <small className="tag warn">{t('Risultati senza voce: {join}', { join: missing.join(', ') })}</small>}
       <label>
-        <input type="checkbox" checked={t.afterRest} onChange={(e) => setT({ ...t, afterRest: e.target.checked })} /> Proponi il tiro alla fine dei riposi
+        <input type="checkbox" checked={item.afterRest} onChange={(e) => setT({ ...item, afterRest: e.target.checked })} />{' '}{t('Proponi il tiro alla fine dei riposi')}
       </label>
-      <Field label="Promemoria">
-        <input value={t.note} onChange={(e) => setT({ ...t, note: e.target.value })} />
+      <Field label={t('Promemoria')}>
+        <input value={item.note} onChange={(e) => setT({ ...item, note: e.target.value })} />
       </Field>
       <div className="row">
-        <button className="primary" disabled={!t.name.trim() || entries.length === 0} onClick={() => onSave({ ...t, entries })}>
-          Salva
+        <button className="primary" disabled={!item.name.trim() || entries.length === 0} onClick={() => onSave({ ...item, entries })}>
+          {t('Salva')}
         </button>
-        <button onClick={onClose}>Annulla</button>
+        <button onClick={onClose}>{t('Annulla')}</button>
       </div>
     </Modal>
   )

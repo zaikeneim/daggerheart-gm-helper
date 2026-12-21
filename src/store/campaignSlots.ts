@@ -16,6 +16,7 @@ import type {
   PC,
   PlayerScreenSettings,
 } from '../types.ts'
+import { t } from '../i18n/i18n.ts'
 
 export interface CampaignSlice {
   pcs: PC[]
@@ -125,7 +126,7 @@ export async function switchCampaign(targetId: string, deps: CampaignSlotDeps = 
   if (targetId === state.activeCampaignId) return
   const targetEntry = state.campaignIndex.find((c) => c.id === targetId)
   if (!targetEntry) {
-    throw new Error(`Campagna non trovata: ${targetId}`)
+    throw new Error(t('Campagna non trovata: {targetId}', { targetId }))
   }
 
   const activeId = state.activeCampaignId
@@ -146,7 +147,7 @@ export async function switchCampaign(targetId: string, deps: CampaignSlotDeps = 
   try {
     targetBlob = await deps.getBlob(targetBlobKey)
     if (!targetBlob) {
-      throw new Error(`Dati della campagna ${targetId} non trovati nell'archivio locale`)
+      throw new Error(t('Dati della campagna {targetId} non trovati nell\'archivio locale', { targetId }))
     }
   } catch (err) {
     await deps.deleteBlob(activeBlobKey).catch(() => undefined)
@@ -161,7 +162,7 @@ export async function switchCampaign(targetId: string, deps: CampaignSlotDeps = 
     targetSlice = migrateSlice(data.slice, data.schemaVersion)
   } catch (err) {
     await deps.deleteBlob(activeBlobKey).catch(() => undefined)
-    throw new Error(`File della campagna corrotto: ${err instanceof Error ? err.message : String(err)}`)
+    throw new Error(t('File della campagna corrotto: {err}', { err: err instanceof Error ? err.message : String(err) }))
   }
 
   // Al cambio, forza blackout sullo schermo giocatori per privacy
@@ -213,7 +214,7 @@ export async function createCampaign(
 ): Promise<string> {
   const state = deps.getState()
   const newId = uid('camp')
-  const cleanName = name.trim() || 'Nuova campagna'
+  const cleanName = name.trim() || t('Nuova campagna')
   const newEntry: CampaignIndexEntry = {
     id: newId,
     name: cleanName,
@@ -275,7 +276,7 @@ export async function duplicateCampaign(
   deps: CampaignSlotDeps = defaultSlotDeps,
 ): Promise<string> {
   const state = deps.getState()
-  const cleanName = name.trim() || `${state.campaign.name} (copia)`
+  const cleanName = name.trim() || t('{name} (copia)', { name: state.campaign.name })
   const newId = uid('camp')
 
   let sourceSlice: CampaignSlice
@@ -283,7 +284,7 @@ export async function duplicateCampaign(
     sourceSlice = sliceOf(state)
   } else {
     const blob = await deps.getBlob(`campaign:${id}`)
-    if (!blob) throw new Error(`Campagna non trovata: ${id}`)
+    if (!blob) throw new Error(t('Campagna non trovata: {id}', { id }))
     const text = await blob.text()
     const data = JSON.parse(text)
     sourceSlice = migrateSlice(data.slice, data.schemaVersion)
@@ -324,7 +325,7 @@ export async function deleteCampaign(
 ): Promise<void> {
   const state = deps.getState()
   if (id === state.activeCampaignId) {
-    throw new Error('Non è possibile eliminare la campagna attiva.')
+    throw new Error(t('Non è possibile eliminare la campagna attiva.'))
   }
 
   if (opts.deleteFiles) {
@@ -391,7 +392,7 @@ export async function renameCampaign(
   deps: CampaignSlotDeps = defaultSlotDeps,
 ): Promise<void> {
   const state = deps.getState()
-  const cleanName = name.trim() || 'Senza titolo'
+  const cleanName = name.trim() || t('Senza titolo')
   const now = Date.now()
 
   if (id === state.activeCampaignId) {
@@ -405,7 +406,7 @@ export async function renameCampaign(
   }
 
   const blob = await deps.getBlob(`campaign:${id}`)
-  if (!blob) throw new Error(`Campagna non trovata: ${id}`)
+  if (!blob) throw new Error(t('Campagna non trovata: {id}', { id }))
   const text = await blob.text()
   const data = JSON.parse(text)
   const slice = migrateSlice(data.slice, data.schemaVersion)
@@ -425,7 +426,7 @@ export async function renameCampaign(
 
 async function readArchivedSlice(id: string, deps: CampaignSlotDeps): Promise<CampaignSlice> {
   const blob = await deps.getBlob(`campaign:${id}`)
-  if (!blob) throw new Error(`Campagna non trovata: ${id}`)
+  if (!blob) throw new Error(t('Campagna non trovata: {id}', { id }))
   const data = JSON.parse(await blob.text())
   return migrateSlice(data.slice, data.schemaVersion)
 }
@@ -448,7 +449,7 @@ export async function copyPcsToCampaign(pcs: PC[], targetId: string, deps: Campa
     deps.setState({ pcs: [...state.pcs, ...copies] })
     return copies.length
   }
-  if (!state.campaignIndex.some((c) => c.id === targetId)) throw new Error(`Campagna non trovata: ${targetId}`)
+  if (!state.campaignIndex.some((c) => c.id === targetId)) throw new Error(t('Campagna non trovata: {targetId}', { targetId }))
   const slice = await readArchivedSlice(targetId, deps)
   const updated: CampaignSlice = { ...slice, pcs: [...slice.pcs, ...copies] }
   await deps.putBlob(`campaign:${targetId}`, new Blob([JSON.stringify({ schemaVersion: STORE_VERSION, slice: updated })], { type: 'application/json' }))

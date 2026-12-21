@@ -1,6 +1,7 @@
 import { deleteBlob, putBlob } from '../storage/blobStore.ts'
 import { requestPersistOnce } from '../storage/storageInfo.ts'
 import { uid, useStore } from './useStore.ts'
+import { t } from '../i18n/i18n.ts'
 
 /** Immagine caricata come mappa della campagna attiva */
 export async function setCampaignMapImage(image: Blob): Promise<void> {
@@ -25,8 +26,8 @@ export async function setHandoutImage(image: Blob): Promise<void> {
 
 /** Il ritratto resta in IndexedDB; la scheda conserva soltanto la sua chiave. */
 export async function savePortraitImage(image: Blob): Promise<string> {
-  if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(image.type)) throw new Error('Usa un’immagine JPG, PNG, WebP o GIF.')
-  if (image.size > 15 * 1024 * 1024) throw new Error('L’immagine supera 15 MB. Riducila prima di caricarla.')
+  if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(image.type)) throw new Error(t('Usa un’immagine JPG, PNG, WebP o GIF.'))
+  if (image.size > 15 * 1024 * 1024) throw new Error(t('L’immagine supera 15 MB. Riducila prima di caricarla.'))
   const key = `portrait:${uid('img')}`
   await putBlob(key, image)
   void requestPersistOnce()

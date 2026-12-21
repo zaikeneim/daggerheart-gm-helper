@@ -2,6 +2,7 @@ import { activeAdventure } from '../../rules/adventure.ts'
 import { useStore } from '../../store/useStore.ts'
 import { useAdventureDoc } from './adventureHooks.ts'
 import { AdventureText } from './AdventureText.tsx'
+import { t } from '../../i18n/i18n.ts'
 
 /**
  * Sessione zero: temi sensibili e domande dell'avventura attiva. Le risposte vanno
@@ -17,18 +18,18 @@ export function AdventureSafety() {
 
   return (
     <section className="panel stack">
-      <h3>Dall’avventura «{doc.title}»</h3>
+      <h3>{t('Dall’avventura «{title}', { title: doc.title })}»</h3>
       {doc.safety.contentNotes && (
         <div className="callout fear">
-          <b>Temi sensibili e accordi consigliati</b>
+          <b>{t('Temi sensibili e accordi consigliati')}</b>
           <AdventureText text={doc.safety.contentNotes} />
-          <small className="muted">Usali per decidere linee e veli qui sotto.</small>
+          <small className="muted">{t('Usali per decidere linee e veli qui sotto.')}</small>
         </div>
       )}
       {doc.safety.questions.map((q) => (
         <label key={q} className="field">
           <span style={{ textTransform: 'none', fontSize: '0.92rem', color: 'var(--text)' }}>{q}</span>
-          <textarea rows={2} value={sz.answers[q] ?? ''} onChange={(e) => setAnswer(q, e.target.value)} placeholder="Risposte e decisioni del tavolo…" />
+          <textarea rows={2} value={sz.answers[q] ?? ''} onChange={(e) => setAnswer(q, e.target.value)} placeholder={t('Risposte e decisioni del tavolo…')} />
         </label>
       ))}
     </section>

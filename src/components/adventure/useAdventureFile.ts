@@ -25,11 +25,11 @@ export async function parseAdventureFile(file: File): Promise<AdventureDraft> {
     kind = 'markdown'
     blocks = markdownToBlocks(await file.text())
   } else if (ext === 'doc') {
-    throw new Error('Il vecchio formato .doc non è supportato: salva il documento come .docx.')
+    throw new Error(t('Il vecchio formato .doc non è supportato: salva il documento come .docx.'))
   } else {
-    throw new Error('Formato non riconosciuto: usa un PDF, un documento Word (.docx) o Markdown (.md, .txt).')
+    throw new Error(t('Formato non riconosciuto: usa un PDF, un documento Word (.docx) o Markdown (.md, .txt).'))
   }
-  if (blocks.length === 0) throw new Error('Il documento è vuoto.')
+  if (blocks.length === 0) throw new Error(t('Il documento è vuoto.'))
   return structureAdventure(blocks, { fileName: file.name, kind })
 }
 
@@ -58,8 +58,8 @@ export function useAdventureFile(onDraft: (draft: AdventureDraft) => void, onRes
     try {
       const { pdfToBlocks } = await import('../../import/adventure/pdf.ts')
       // pdf.js si prende il buffer: gli si passa sempre una copia
-      const { blocks } = await pdfToBlocks(file.bytes.slice(), { from, to }, 'auto', (p) => setProgress(`Pagina ${p.done} di ${p.total}…`))
-      if (blocks.length === 0) throw new Error('Nessun testo nelle pagine scelte (il PDF potrebbe essere solo immagini).')
+      const { blocks } = await pdfToBlocks(file.bytes.slice(), { from, to }, 'auto', (p) => setProgress(t('Pagina {done} di {total}…', { done: p.done, total: p.total })))
+      if (blocks.length === 0) throw new Error(t('Nessun testo nelle pagine scelte (il PDF potrebbe essere solo immagini).'))
       await offer(structureAdventure(blocks, { fileName: file.name, kind: 'pdf' }), true)
     } catch (e) {
       onReset()

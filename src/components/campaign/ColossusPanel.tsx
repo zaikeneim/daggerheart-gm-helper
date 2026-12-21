@@ -4,6 +4,7 @@ import { useStore } from '../../store/useStore.ts'
 import type { CampaignTracker } from '../../types.ts'
 import { confirmDialog } from '../ui/dialogStore.ts'
 import { rollCommandProblem, rollCommandStamp } from '../../store/rollCommandGuard.ts'
+import { t } from '../../i18n/i18n.ts'
 
 const RestModal = lazy(() => import('../RestModal.tsx').then((m) => ({ default: m.RestModal })))
 
@@ -22,7 +23,7 @@ export function ColossusPanel() {
   const commit = (next: { power?: CampaignTracker; accumulation?: CampaignTracker; state?: ColossusState }, log: string) => {
     const s = useStore.getState()
     s.setCampaign({
-      trackers: s.campaign.trackers.map((t) => (t.id === next.power?.id ? next.power : t.id === next.accumulation?.id ? next.accumulation : t)),
+      trackers: s.campaign.trackers.map((item) => (item.id === next.power?.id ? next.power : item.id === next.accumulation?.id ? next.accumulation : item)),
       ...(next.state ? { colossus: next.state } : {}),
     })
     s.addLog('note', log)
@@ -35,8 +36,8 @@ export function ColossusPanel() {
     if (changed) return setMessage(changed)
     const typed = table.trim() ? table.trim().split(/[\s,;]+/).map(Number) : undefined
     const { power: p, accumulation: a } = fresh()
-    if (!p || !a) return setMessage('Tracciati non più disponibili: riapri il pannello.')
-    if (felled && !(await confirmDialog({ title: 'Colosso sconfitto?', message: `Si tirano ${a!.value} d12 per il Potere di Kudamat, l’indicatore torna a 1 e la caccia finisce. I PG salgono subito di livello.`, confirmLabel: 'Conferma' }))) return
+    if (!p || !a) return setMessage(t('Tracciati non più disponibili: riapri il pannello.'))
+    if (felled && !(await confirmDialog({ title: t('Colosso sconfitto?'), message: t('Si tirano {value} d12 per il Potere di Kudamat, l’indicatore torna a 1 e la caccia finisce. I PG salgono subito di livello.', { value: a!.value }), confirmLabel: t('Conferma') }))) return
     const stale = rollCommandProblem(stamp)
     if (stale) return setMessage(stale)
     const r = resolveAccumulation(p, a, typed)
@@ -45,10 +46,10 @@ export function ColossusPanel() {
     const nextState: ColossusState = felled ? { phase: 'interlude', felled: Math.min(COLOSSI, st.felled + 1) } : st
     commit(
       { power: r.power, accumulation: r.accumulation, state: nextState },
-      `${felled ? `Colosso sconfitto (${nextState.felled}/${COLOSSI}). ` : 'Indicatore saturo. '}Potere di Kudamat +${r.gained} (d12: ${r.dice!.join(', ')}) = ${r.power.value}`,
+      t('{felled}Potere di Kudamat +{gained} (d12: {v}) = {value}', { felled: felled ? t('Colosso sconfitto ({felled}/{COLOSSI}). ', { felled: nextState.felled, COLOSSI }) : t('Indicatore saturo. '), gained: r.gained, v: r.dice!.join(', '), value: r.power.value }),
     )
     setTable('')
-    setMessage(felled ? 'I PG salgono subito di livello: il frammento d’anima è in frantumi. Inizia l’intermezzo.' : '')
+    setMessage(felled ? t('I PG salgono subito di livello: il frammento d’anima è in frantumi. Inizia l’intermezzo.') : '')
   }
 
   const emerges = kudamatEmerges(power.value, state.felled)
@@ -56,49 +57,49 @@ export function ColossusPanel() {
   return (
     <details className="panel stack">
       <summary>
-        <b>Il Risveglio di Kudamat</b> · Potere {power.value}/{POWER_LIMIT} · colossi sconfitti {state.felled}/{COLOSSI} · {state.phase === 'hunt' ? 'caccia' : 'intermezzo'}
+        <b>{t('Il Risveglio di Kudamat')}</b>{' '}{t('· Potere {value}/{POWER_LIMIT} · colossi sconfitti {felled}', { value: power.value, POWER_LIMIT, felled: state.felled })}/{COLOSSI} · {state.phase === 'hunt' ? 'caccia' : 'intermezzo'}
       </summary>
       <div className="stack">
         <p className="muted">
-          Durante la caccia ogni riposo breve segna una casella dell’indicatore e ogni riposo lungo due. Il dialogo Riposo registra tutto insieme; i pulsanti qui lo aprono senza segnare altre caselle. Quando l’indicatore si satura durante il riposo, lo stesso dialogo risolve i d12. Quando un colosso cade, usa la conferma qui sotto.
+          {t('Durante la caccia ogni riposo breve segna una casella dell’indicatore e ogni riposo lungo due. Il dialogo Riposo registra tutto insieme; i pulsanti qui lo aprono senza segnare altre caselle. Quando l’indicatore si satura durante il riposo, lo stesso dialogo risolve i d12. Quando un colosso cade, usa la conferma qui sotto.')}
         </p>
         <div className="row tight">
           <span className="tag">
-            Indicatore {accumulation.value}
-            {accumulation.max !== null ? `/${accumulation.max}` : ''}
+            {t('Indicatore {value}', { value: accumulation.value })}
+            {accumulation.max !== null ? t('/{max}', { max: accumulation.max }) : ''}
           </span>
-          {accumulation.max === null && <small className="muted">Imposta negli Strumenti il numero di caselle del manuale, per riconoscere l’indicatore saturo.</small>}
+          {accumulation.max === null && <small className="muted">{t('Imposta negli Strumenti il numero di caselle del manuale, per riconoscere l’indicatore saturo.')}</small>}
         </div>
         {state.phase === 'interlude' ? (
-          <button className="small" onClick={() => commit({ state: { ...current(), phase: 'hunt' } }, 'Un nuovo colosso è sorto: inizia la caccia')} disabled={state.felled >= COLOSSI}>
-            Un nuovo colosso è sorto: inizia la caccia
+          <button className="small" onClick={() => commit({ state: { ...current(), phase: 'hunt' } }, t('Un nuovo colosso è sorto: inizia la caccia'))} disabled={state.felled >= COLOSSI}>
+            {t('Un nuovo colosso è sorto: inizia la caccia')}
           </button>
         ) : (
           <div className="row tight">
             <button className="small" onClick={() => setRestKind('short')}>
-              Riposo breve in caccia (+1)
+              {t('Riposo breve in caccia (+1)')}
             </button>
             <button className="small" onClick={() => setRestKind('long')}>
-              Riposo lungo in caccia (+2)
+              {t('Riposo lungo in caccia (+2)')}
             </button>
           </div>
         )}
         <div className="row tight">
-          <input aria-label="d12 tirati al tavolo per il Potere" placeholder={`${accumulation.value} d12 al tavolo (vuoto = app)`} value={table} onChange={(e) => setTable(e.target.value)} />
+          <input aria-label={t('d12 tirati al tavolo per il Potere')} placeholder={t('{value} d12 al tavolo (vuoto = app)', { value: accumulation.value })} value={table} onChange={(e) => setTable(e.target.value)} />
           <button className="small" disabled={!isSaturated(accumulation)} onClick={() => void resolve(false)}>
-            Indicatore saturo: tira i d12
+            {t('Indicatore saturo: tira i d12')}
           </button>
           <button className="small primary" disabled={state.phase !== 'hunt'} onClick={() => void resolve(true)}>
-            Colosso sconfitto
+            {t('Colosso sconfitto')}
           </button>
         </div>
         {emerges && (
           <p className="callout fear" role="status">
-            Kudamat emerge dal Monte Godfell: costruiscilo come avversario Colosso con soglia Maggiore {thresholds.major} e Grave {thresholds.severe}.
+            {t('Kudamat emerge dal Monte Godfell: costruiscilo come avversario Colosso con soglia Maggiore {major} e Grave {severe}', { major: thresholds.major, severe: thresholds.severe })}.
           </p>
         )}
         {message && <p role="status">{message}</p>}
-        {restKind && <Suspense fallback={<p>Apertura riposo…</p>}><RestModal initialKind={restKind} onClose={() => setRestKind(null)} /></Suspense>}
+        {restKind && <Suspense fallback={<p>{t('Apertura riposo…')}</p>}><RestModal initialKind={restKind} onClose={() => setRestKind(null)} /></Suspense>}
       </div>
     </details>
   )

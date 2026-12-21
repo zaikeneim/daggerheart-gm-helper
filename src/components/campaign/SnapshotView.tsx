@@ -6,6 +6,7 @@ import { CONDITIONS } from '../../rules/constants.ts'
 import { goldLabel } from '../../rules/equipment.ts'
 import { confirmDialog } from '../ui/dialogStore.ts'
 import { Icon } from '../ui/Icon.tsx'
+import { formatDateTime, t } from '../../i18n/i18n.ts'
 
 export function SnapshotView({
   snapshot,
@@ -24,9 +25,9 @@ export function SnapshotView({
   const handleClear = async () => {
     if (
       await confirmDialog({
-        title: 'Rimuovere l’istantanea di questa sessione?',
-        message: 'Livelli, PF, Paura e tracciati salvati in questa istantanea non si potranno recuperare.',
-        confirmLabel: 'Rimuovi',
+        title: t('Rimuovere l’istantanea di questa sessione?'),
+        message: t('Livelli, PF, Paura e tracciati salvati in questa istantanea non si potranno recuperare.'),
+        confirmLabel: t('Rimuovi'),
         danger: true,
       })
     ) {
@@ -36,7 +37,7 @@ export function SnapshotView({
 
   const removedPcs = diff?.pcs.filter((p) => p.status === 'removed') ?? []
   const removedCds = diff?.countdowns.filter((c) => c.status === 'removed') ?? []
-  const removedTrk = diff?.trackers.filter((t) => t.status === 'removed') ?? []
+  const removedTrk = diff?.trackers.filter((item) => item.status === 'removed') ?? []
   const adventures = snapshotAdventures(snapshot)
   const legacyAdventure = snapshot.adventure
   const previous = legacyAdventure && prevSnapshot
@@ -58,14 +59,14 @@ export function SnapshotView({
       <div className="row between" style={{ alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.5rem' }}>
         <div className="stack tight">
           <div className="row tight" style={{ alignItems: 'center' }}>
-            <b style={{ color: 'var(--accent, #6366f1)' }}><Icon name="camera" /> Stato del tavolo a fine sessione</b>
-            <span className="tag" title="Visibile unicamente al GM, mai condiviso con i giocatori">
-              <Icon name="lock" /> Solo GM
+            <b style={{ color: 'var(--accent, #6366f1)' }}><Icon name="camera" />{' '}{t('Stato del tavolo a fine sessione')}</b>
+            <span className="tag" title={t('Visibile unicamente al GM, mai condiviso con i giocatori')}>
+              <Icon name="lock" />{' '}{t('Solo GM')}
             </span>
           </div>
           <small className="muted">
-            Registrato il {new Date(snapshot.takenAt).toLocaleString('it-IT')}
-            {diff?.hasPrev && ' • Confronto con la sessione precedente'}
+            {t('Registrato il {date}', { date: formatDateTime(snapshot.takenAt) })}
+            {diff?.hasPrev && t(' • Confronto con la sessione precedente')}
           </small>
         </div>
 
@@ -74,9 +75,9 @@ export function SnapshotView({
             type="button"
             className="small ghost"
             onClick={handleClear}
-            title="Rimuovi definitivamente questa istantanea"
+            title={t('Rimuovi definitivamente questa istantanea')}
           >
-            <Icon name="trash" /> Rimuovi istantanea
+            <Icon name="trash" />{' '}{t('Rimuovi istantanea')}
           </button>
         )}
       </div>
@@ -93,27 +94,27 @@ export function SnapshotView({
         {/* Paura */}
         {adventures.length > 0 && (
           <div className="stack tight">
-            <b>Avventure alla chiusura</b>
+            <b>{t('Avventure alla chiusura')}</b>
             {adventures.map((a) => (
               <div key={a.adventureId}>
-                <b>{a.title}</b>{a.status === 'active' ? ' · In corso' : a.status === 'done' ? ' · Conclusa' : ' · Preparata'}
-                {a.currentSceneId && <div>Scena corrente: {a.currentSceneTitle ?? a.currentSceneId}</div>}
-                <div>Scene segnate come giocate ({a.playedSceneIds.length}): {a.playedSceneIds.length ? a.playedSceneIds.map((id) => a.playedSceneTitles?.[id] ?? id).join(', ') : 'nessuna'}</div>
+                <b>{a.title}</b>{a.status === 'active' ? t(' · In corso') : a.status === 'done' ? t(' · Conclusa') : t(' · Preparata')}
+                {a.currentSceneId && <div>{t('Scena corrente: {n}', { n: a.currentSceneTitle ?? a.currentSceneId })}</div>}
+                <div>{t('Scene segnate come giocate ({playedSceneIdsCount})', { playedSceneIdsCount: a.playedSceneIds.length })}: {a.playedSceneIds.length ? a.playedSceneIds.map((id) => a.playedSceneTitles?.[id] ?? id).join(', ') : t('nessuna')}</div>
               </div>
             ))}
           </div>
         )}
         {playedScenes.length > 0 && (
-          <div><b>Scene giocate in questa sessione</b><ul>{playedScenes.map((title, i) => <li key={i}>{title}</li>)}</ul></div>
+          <div><b>{t('Scene giocate in questa sessione')}</b><ul>{playedScenes.map((title, i) => <li key={i}>{title}</li>)}</ul></div>
         )}
         <div className="row tight" style={{ alignItems: 'baseline', gap: '0.6rem' }}>
-          <b>Paura:</b>
+          <b>{t('Paura:')}</b>
           <span style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--fear, #f87171)' }}>
             {snapshot.fear}
           </span>
           {diff?.fearDiff && (
             <small className="muted">
-              {`(${diff.fearDiff.from} → ${diff.fearDiff.to})`}
+              {t('({from} → {to})', { from: diff.fearDiff.from, to: diff.fearDiff.to })}
             </small>
           )}
         </div>
@@ -124,13 +125,13 @@ export function SnapshotView({
             <table>
               <thead>
                 <tr>
-                  <th>Personaggio</th>
-                  <th>Livello</th>
-                  <th>PF</th>
-                  <th>Stress</th>
-                  <th>Speranza</th>
-                  <th>Oro</th>
-                  <th>Condizioni</th>
+                  <th>{t('Personaggio')}</th>
+                  <th>{t('Livello')}</th>
+                  <th>{t('PF')}</th>
+                  <th>{t('Stress')}</th>
+                  <th>{t('Speranza')}</th>
+                  <th>{t('Oro')}</th>
+                  <th>{t('Condizioni')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -143,31 +144,31 @@ export function SnapshotView({
                           <b>{pc.name}</b>
                           {pc.dead && (
                             <span className="tag" style={{ color: 'var(--fear, #f87171)', borderColor: 'var(--fear, #f87171)' }}>
-                              Morto
+                              {t('Morto')}
                             </span>
                           )}
                           {!pc.dead && pc.unconscious && (
                             <span className="tag" style={{ color: '#fbbf24', borderColor: '#fbbf24' }}>
-                              Incosciente
+                              {t('Incosciente')}
                             </span>
                           )}
                           {pcDiff?.status === 'added' && (
                             <span className="tag" style={{ color: '#34d399', borderColor: '#34d399' }}>
-                              Nuovo
+                              {t('Nuovo')}
                             </span>
                           )}
                         </div>
                       </td>
                       <td>
-                        <span>{`Liv. ${pc.level}`}</span>
+                        <span>{t('Liv. {level}', { level: pc.level })}</span>
                         {pcDiff?.levelDiff !== undefined && pcDiff.levelDiff > 0 && (
                           <small style={{ color: '#34d399', marginLeft: '0.3rem', fontWeight: 600 }}>
-                            {`(+${pcDiff.levelDiff})`}
+                            {t('(+{levelDiff})', { levelDiff: pcDiff.levelDiff })}
                           </small>
                         )}
                       </td>
                       <td>
-                        <span>{`${pc.hpMarked}/${pc.hpMax}`}</span>
+                        <span>{t('{hpMarked}/{hpMax}', { hpMarked: pc.hpMarked, hpMax: pc.hpMax })}</span>
                         {pcDiff?.hpDiff !== undefined && (
                           <small className="muted" style={{ marginLeft: '0.3rem' }}>
                             {`(${pcDiff.hpDiff > 0 ? `+${pcDiff.hpDiff}` : pcDiff.hpDiff})`}
@@ -175,7 +176,7 @@ export function SnapshotView({
                         )}
                       </td>
                       <td>
-                        <span>{`${pc.stressMarked}/${pc.stressMax}`}</span>
+                        <span>{t('{stressMarked}/{stressMax}', { stressMarked: pc.stressMarked, stressMax: pc.stressMax })}</span>
                         {pcDiff?.stressDiff !== undefined && (
                           <small className="muted" style={{ marginLeft: '0.3rem' }}>
                             {`(${pcDiff.stressDiff > 0 ? `+${pcDiff.stressDiff}` : pcDiff.stressDiff})`}
@@ -214,12 +215,12 @@ export function SnapshotView({
                         )}
                         {pcDiff?.conditionsAdded && pcDiff.conditionsAdded.length > 0 && (
                           <div style={{ color: '#f87171', fontSize: 'var(--fs-xs)', marginTop: '0.1rem' }}>
-                            {`+${pcDiff.conditionsAdded.map((c) => CONDITIONS.find((co) => co.key === c)?.name ?? c).join(', ')}`}
+                            {t('+{join}', { join: pcDiff.conditionsAdded.map((c) => CONDITIONS.find((co) => co.key === c)?.name ?? c).join(', ') })}
                           </div>
                         )}
                         {pcDiff?.conditionsRemoved && pcDiff.conditionsRemoved.length > 0 && (
                           <div style={{ color: '#34d399', fontSize: 'var(--fs-xs)', marginTop: '0.1rem' }}>
-                            {`-${pcDiff.conditionsRemoved.map((c) => CONDITIONS.find((co) => co.key === c)?.name ?? c).join(', ')}`}
+                            {t('-{join}', { join: pcDiff.conditionsRemoved.map((c) => CONDITIONS.find((co) => co.key === c)?.name ?? c).join(', ') })}
                           </div>
                         )}
                       </td>
@@ -230,19 +231,19 @@ export function SnapshotView({
             </table>
           </div>
         ) : (
-          <small className="muted">Nessun personaggio registrato nell'istantanea.</small>
+          <small className="muted">{t('Nessun personaggio registrato nell\'istantanea.')}</small>
         )}
 
         {removedPcs.length > 0 && (
           <small className="muted">
-            {`Personaggi assenti rispetto alla sessione precedente: ${removedPcs.map((p) => p.name).join(', ')}`}
+            {t('Personaggi assenti rispetto alla sessione precedente: {join}', { join: removedPcs.map((p) => p.name).join(', ') })}
           </small>
         )}
 
         {/* Conti alla rovescia */}
         {(snapshot.countdowns.length > 0 || removedCds.length > 0) && (
           <div className="stack tight">
-            <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>Conti alla rovescia</span>
+            <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>{t('Conti alla rovescia')}</span>
             <div className="row tight" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
               {snapshot.countdowns.map((cd) => {
                 const cdDiff = diff?.countdowns.find((c) => c.id === cd.id)
@@ -258,13 +259,13 @@ export function SnapshotView({
                     }}
                   >
                     <span>
-                      {`${cd.name}: `}<b>{`${cd.current}/${cd.start}`}</b>
+                      {t('{name}: ', { name: cd.name })}<b>{t('{current}/{start}', { current: cd.current, start: cd.start })}</b>
                     </span>
                     {cdDiff?.status === 'changed' && (
-                      <small className="muted">{` (${cdDiff.from} → ${cdDiff.to})`}</small>
+                      <small className="muted">{t(' ({from} → {to})', { from: cdDiff.from, to: cdDiff.to })}</small>
                     )}
                     {cdDiff?.status === 'added' && (
-                      <small style={{ color: '#34d399', fontWeight: 600 }}> (Nuovo)</small>
+                      <small style={{ color: '#34d399', fontWeight: 600 }}>{' '}{t('(Nuovo)')}</small>
                     )}
                   </div>
                 )
@@ -281,7 +282,7 @@ export function SnapshotView({
                     border: '1px dashed var(--line)',
                   }}
                 >
-                  <s>{cd.name}</s> (Concluso/Rimosso)
+                  <s>{cd.name}</s>{' '}{t('(Concluso/Rimosso)')}
                 </div>
               ))}
             </div>
@@ -291,10 +292,10 @@ export function SnapshotView({
         {/* Tracciati della campagna */}
         {(snapshot.trackers.length > 0 || removedTrk.length > 0) && (
           <div className="stack tight">
-            <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>Tracciati di campagna</span>
+            <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>{t('Tracciati di campagna')}</span>
             <div className="row tight" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
               {snapshot.trackers.map((tr) => {
-                const trDiff = diff?.trackers.find((t) => t.id === tr.id)
+                const trDiff = diff?.trackers.find((item) => item.id === tr.id)
                 return (
                   <div
                     key={tr.id}
@@ -307,13 +308,13 @@ export function SnapshotView({
                     }}
                   >
                     <span>
-                      {`${tr.name}: `}<b>{tr.value}</b>
+                      {t('{name}: ', { name: tr.name })}<b>{tr.value}</b>
                     </span>
                     {trDiff?.status === 'changed' && (
-                      <small className="muted">{` (${trDiff.from} → ${trDiff.to})`}</small>
+                      <small className="muted">{t(' ({from} → {to})', { from: trDiff.from, to: trDiff.to })}</small>
                     )}
                     {trDiff?.status === 'added' && (
-                      <small style={{ color: '#34d399', fontWeight: 600 }}> (Nuovo)</small>
+                      <small style={{ color: '#34d399', fontWeight: 600 }}>{' '}{t('(Nuovo)')}</small>
                     )}
                   </div>
                 )
@@ -330,7 +331,7 @@ export function SnapshotView({
                     border: '1px dashed var(--line)',
                   }}
                 >
-                  <s>{tr.name}</s> (Rimosso)
+                  <s>{tr.name}</s>{' '}{t('(Rimosso)')}
                 </div>
               ))}
             </div>
@@ -339,7 +340,7 @@ export function SnapshotView({
       </div>
       {snapshot.stats && (
         <details className="stack tight">
-          <summary>Statistiche della sessione</summary>
+          <summary>{t('Statistiche della sessione')}</summary>
           <SessionStatsView stats={snapshot.stats} />
         </details>
       )}
